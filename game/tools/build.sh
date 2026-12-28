@@ -1,0 +1,15 @@
+cd "$(dirname "$0")/.." || exit 1; rm -rf dist; mkdir -p dist; cp -r src/av src/b src/k src/m src/*.json dist/
+node_modules/.bin/esbuild src/game.js --bundle --minify --tsconfig-raw='{}' --format=esm --target=es2021 --alias:three/addons=./node_modules/three/examples/jsm --outfile=dist/app.js --metafile=meta.json --log-level=warning || exit 1
+python3 - <<'PY'
+import re,os,glob,json
+h=open('src/index.html').read(); h=re.sub(r'<script type="importmap">.*?</script>\n?','',h,flags=re.S); h=h.replace('src="game.js"','src="app.js"'); open('dist/index.html','w').write(h)
+code=open('dist/app.js').read()+open('meta.json').read()*0
+src=''.join(open(f).read() for f in glob.glob('src/*.js')); drop=[]
+for f in glob.glob('dist/m/*')+glob.glob('dist/k/*'):
+    n=os.path.basename(f); s=n.rsplit('.',1)[0]
+    if s in src or re.sub(r'_(diff|nor_gl)$','',s) in src or s.replace('_lo','') in src or s.startswith('i_') and s[2:] in src or s.startswith('car_') and s[4:] in src: continue
+    drop.append(n); os.remove(f)
+print('unused assets dropped:',drop)
+m=json.load(open('meta.json')); three=sum(v['bytes'] for k,v in m['inputs'].items() if 'node_modules' in k); out=m['outputs']['dist/app.js']; used=sum(v['bytesInOutput'] for k,v in out['inputs'].items() if 'node_modules' in k)
+print('library source',three//1000,'KB -> used',used//1000,'KB; whole app',out['bytes']//1000,'KB')
+PY

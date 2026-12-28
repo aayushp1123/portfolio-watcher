@@ -1,0 +1,1 @@
+module.exports=async({shot,ev,settle})=>{await ev(()=>{__bsh.fx.auto=false;document.getElementById('play').click()});await settle(3);await ev(()=>{for(let i=0;i<560;i++)__bsh.intro.frame(.03)});await new Promise(r=>setTimeout(r,3000));await settle(3);await shot('z1')};

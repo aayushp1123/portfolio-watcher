@@ -1,0 +1,18 @@
+import json
+exec(open('build.py').read().split("ints=")[0].split("lines=")[0])
+# name, style, west, south, east, north  (street limits, most specific first)
+B=[('Schuylkill Tech','tech',-75.1955,39.9535,-75.1832,39.9592),('Quaker City College','college',-75.2052,39.9472,-75.1862,39.9537),('Philly U','phillyu',-75.1612,39.9760,-75.1490,39.9868),
+('Mantua','mantua',-75.2015,39.9618,-75.1860,39.9690),('Powelton Village','victorian',-75.2015,39.9588,-75.1860,39.9618),('Chinatown','chinatown',-75.1602,39.9528,-75.1518,39.9582),
+('Center City','downtown',-75.1800,39.9490,-75.1580,39.9562),('Logan Square','downtown',-75.1800,39.9562,-75.1620,39.9615),('Rittenhouse','rittenhouse',-75.1822,39.9440,-75.1640,39.9490),('Washington Square West','rittenhouse',-75.1640,39.9425,-75.1520,39.9500),('Market East','downtown',-75.1580,39.9500,-75.1520,39.9530),
+('Old City','colonial',-75.1520,39.9468,-75.1390,39.9562),('Society Hill','colonial',-75.1525,39.9402,-75.1400,39.9468),('Italian Market','southphilly',-75.1640,39.9325,-75.1545,39.9425),('Queen Village','colonial',-75.1545,39.9325,-75.1430,39.9402),('Graduate Hospital','rittenhouse',-75.1860,39.9390,-75.1640,39.9440),
+('Point Breeze','rownorth',-75.1910,39.9265,-75.1690,39.9390),('East Passyunk','southphilly',-75.1690,39.9195,-75.1560,39.9325),('Pennsport','southphilly',-75.1560,39.9180,-75.1400,39.9325),('Stadium District','industrial',-75.1850,39.8990,-75.1600,39.9115),('Navy Yard','industrial',-75.1950,39.8820,-75.1580,39.8990),
+('Fairmount','rittenhouse',-75.1850,39.9620,-75.1630,39.9742),('Callowhill','loft',-75.1630,39.9562,-75.1480,39.9622),('Northern Liberties','fishtown',-75.1500,39.9600,-75.1370,39.9705),('Fishtown','fishtown',-75.1400,39.9640,-75.1160,39.9800),
+('Brewerytown','rownorth',-75.1900,39.9742,-75.1700,39.9830),('Strawberry Mansion','rownorth',-75.1950,39.9830,-75.1700,40.0000),('Fairhill','centro',-75.1470,39.9850,-75.1310,40.0070),('Kensington','kensington',-75.1400,39.9800,-75.1060,40.0030),('Port Richmond','fishtown',-75.1160,39.9730,-75.0800,39.9960),
+('Olney','olney',-75.1370,40.0200,-75.1080,40.0480),('Hunting Park','centro',-75.1500,40.0070,-75.1230,40.0200),('Spruce Hill','victorian',-75.2200,39.9465,-75.2030,39.9540),('Cedar Park','victorian',-75.2280,39.9420,-75.2060,39.9490),('Kingsessing','rowwest',-75.2400,39.9270,-75.2080,39.9420),('Cobbs Creek','rowwest',-75.2560,39.9400,-75.2280,39.9620),
+('West Powelton','rowwest',-75.2140,39.9570,-75.2015,39.9665),('Parkside','victorian',-75.2230,39.9665,-75.2000,39.9800),('Haddington','rowwest',-75.2560,39.9620,-75.2230,39.9790),('Eastwick','twins',-75.2560,39.8800,-75.2150,39.9130)]
+S={'Chestnut Hill':'stone','Overbrook':'stone','Upper Roxborough':'twins','West Mount Airy':'stone','West Oak Lane':'twins','East Mount Airy':'stone','East Falls':'stone','Wynnefield':'stone','East Germantown':'germantown','Cedarbrook':'twins','Andorra':'twins','East Oak Lane':'stone','Roxborough':'twins','West Central Germantown':'germantown','Manayunk':'manayunk','Southwest Germantown':'germantown','Wister':'germantown','Wissahickon':'manayunk','Germany Hill':'manayunk',
+ 'Center City':'downtown','South Philadelphia':'southphilly','West Philadelphia':'rowwest','Southwest Philadelphia':'rowwest','River Wards':'kensington','North Philadelphia':'rownorth','Northeast Philadelphia':'twins','Northwest Philadelphia':'germantown'}
+xy=lambda lon,lat:(round((lon-minx)*KX),round((maxy-lat)*KY)); out=[]
+for n,s,w,so,e,no in B: a,b,c,d=xy(w,no),xy(e,no),xy(e,so),xy(w,so); out.append([n,s,[*a,*b,*c,*d]])
+raw=sorted((r for r in json.load(open('hoods_raw.json')) if r[0] in S),key=lambda r:r[1]); out+=[[r[0],S[r[0]],r[2]] for r in raw]
+json.dump(out,open('game3d/hoods.json','w'),separators=(',',':')); print(len(out))

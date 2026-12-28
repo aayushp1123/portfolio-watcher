@@ -1,0 +1,2 @@
+// usage: SPOTS="index:name:yaw:hour,..." 
+module.exports=async({shot,ev,settle,stats})=>{await ev(()=>__bsh.intro?.skip());for(const s of process.env.SPOTS.split(',')){const[i,n,y,h]=s.split(':');await ev(async([i,h])=>{__bsh.hour=+h||14;await __bsh.travel(+i)},[i,h]);await settle(2);await ev(y=>{__bsh.cam.pitch=.1;__bsh.cam.dist=5.5;__bsh.cam.yaw+=+y||0},y);await settle(5);await shot(n);console.log(n,JSON.stringify(await stats()),await ev(()=>JSON.stringify([__bsh.hoodAt(__bsh.P.x,__bsh.P.z).name,__bsh.cull.stats,__bsh.npcs.map(n=>n.h.base.name).join(' ')])))}};

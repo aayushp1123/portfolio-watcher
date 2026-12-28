@@ -1,0 +1,10 @@
+{
+  "name": "broad-street-hustle-3d",
+  "private": true,
+  "scripts": {
+    "build": "bash tools/build.sh",
+    "test": "node test/run.js ./suite.js nostart"
+  },
+  "dependencies": { "three": "0.160.0" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

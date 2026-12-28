@@ -1,0 +1,57 @@
+// Batching, trim-sheet surfaces and compact vertex formats.
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+/* ---- loading: models arrive quantized, get widened for editing, then packed again ---- */
+const gl=new GLTFLoader();
+function widen(g){for(const[k,a]of Object.entries(g.attributes)){if(a.array instanceof Float32Array&&!a.isInterleavedBufferAttribute&&(a.itemSize<4||k==='color'||k==='tangent'))continue;const n=a.count,s=k==='position'||k==='normal'?3:a.itemSize,o=new Float32Array(n*s);for(let i=0;i<n;i++){o[i*s]=a.getX(i);if(s>1)o[i*s+1]=a.getY(i);if(s>2)o[i*s+2]=a.getZ(i);if(s>3)o[i*s+3]=a.getW(i)}g.setAttribute(k,new THREE.BufferAttribute(o,s))}return g}
+export async function loadGLB(url){const g=await gl.loadAsync(url);const seen=new Set();g.scene.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh&&!seen.has(o.geometry)){seen.add(o.geometry);widen(o.geometry)}});return g}
+/* ---- one trim sheet for all plain surfaces: stone, trim, slate, metal, wood, concrete, bark ---- */
+const LAYER={stone:1,stonework:1,chstone:1,chtrim:1,limestone:1,trim:2,slate:3,chroof:3,roofing:3,steel:4,chiron:4,iron:4,chbronze:4,pipe:4,gsteel:4,wood:5,concrete:6,siding:5,brickred:6,bark:7};
+export const trim={value:null};
+export async function loadTrim(){const im=new Image();im.src='m/trim.png';await im.decode();const c=document.createElement('canvas');c.width=256;c.height=2048;const k=c.getContext('2d',{willReadFrequently:true});k.drawImage(im,0,0);const t=new THREE.DataArrayTexture(new Uint8Array(k.getImageData(0,0,256,2048).data.buffer),256,256,8);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=8;t.needsUpdate=true;trim.value=t}
+function trimmed(m){m.onBeforeCompile=s=>{s.uniforms.tTrim=trim;s.vertexShader='varying vec2 vTr;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ vTr=uv;
+ #ifdef USE_INSTANCING
+ vTr*=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+ #endif`);
+ s.fragmentShader='precision highp sampler2DArray;uniform sampler2DArray tTrim;varying vec2 vTr;vec3 trimN;\n'+s.fragmentShader.replace('#include <color_fragment>',`float ly=floor(vColor.a*255./32.+.5);diffuseColor.rgb*=vColor.rgb;float ts_=ly==3.?.55:ly==1.?.7:.8;vec2 tu=vTr*ts_;if(ly>.5&&length(vViewPosition)<22.){vec3 P=-vViewPosition,V=normalize(vViewPosition),a1=dFdx(P),a2=dFdy(P),NN=normalize(cross(a1,a2));if(dot(NN,V)<0.)NN=-NN;vec2 e1=dFdx(vTr),e2=dFdy(vTr);vec3 r1=cross(a2,NN),r2=cross(NN,a1);float dt_=dot(a1,r1);if(abs(dt_)>1e-9){vec2 o=-vec2(dot(V,(r1*e1.x+r2*e2.x)/dt_),dot(V,(r1*e1.y+r2*e2.y)/dt_))/max(dot(NN,V),.25)*(ly==3.?.03:ly==7.?.035:.012)*ts_*(1.-length(vViewPosition)/22.);float hh=texture(tTrim,vec3(tu,ly)).b;tu+=o*clamp(1.-hh*1.0,0.,1.);hh=texture(tTrim,vec3(tu,ly)).b;tu+=o*.5*clamp(1.-hh,0.,1.);}}vec3 tr=texture(tTrim,vec3(tu,ly)).rgb;if(ly>.5)diffuseColor.rgb*=tr.b*2.;trimN=vec3(tr.rg*2.-1.004,ly);`)
+  .replace('#include <normal_fragment_maps>',`if(trimN.z>.5){int ly_=int(trimN.z+.5);vec3 dp1=dFdx(-vViewPosition),dp2=dFdy(-vViewPosition);vec2 d1=dFdx(vTr),d2=dFdy(vTr);vec3 a=cross(dp2,normal),b=cross(normal,dp1),T=a*d1.x+b*d2.x,B=a*d1.y+b*d2.y;float iv=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12));float fd=1.-smoothstep(25.,70.,length(vViewPosition));normal=normalize(normal+(T*trimN.x+B*trimN.y)*iv*(ly_==3||ly_==5||ly_==7?.85:.38)*fd);}`)};
+ m.customProgramCacheKey=()=>'trim';return m}
+export const SOLID=[0,1].map(i=>trimmed(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:i?.4:.85,metalness:i?.55:0})));
+/* the same surfaces indoors: outside light is held back and baked lamp light takes over */
+export const roomy=[0,1].map(i=>{let m;return()=>{if(m)return m;m=trimmed(new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:i?.3:.72,metalness:i?.6:0}));const old=m.onBeforeCompile;m.onBeforeCompile=(s,r)=>{old(s,r);s.uniforms.uNight=roomNight;s.vertexShader='attribute vec3 aLit;varying vec3 vLit;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLit=aLit;');s.fragmentShader='varying vec3 vLit;uniform float uNight;\n'+s.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+ reflectedLight.indirectDiffuse*=.10;reflectedLight.indirectSpecular*=.30;reflectedLight.indirectDiffuse+=diffuseColor.rgb*(mix(vec3(.96,.98,1.),vec3(1.25,.86,.52),vLit.z)*vLit.x*1.15+vec3(.80,.9,1.)*vLit.y*.34*(1.-uNight*.96));`)};m.customProgramCacheKey=()=>'room'+i;return m}});
+export const roomNight={value:0};
+function boxUV(p,n,count){const u=new Float32Array(count*2);for(let i=0;i<count;i++){const ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i));u[i*2]=ax>.6?p.getZ(i):p.getX(i);u[i*2+1]=ay>.6?p.getZ(i):p.getY(i)}for(let i=0;i<count;i+=3){const a=Math.floor(u[i*2]/20)*20,b=Math.floor(u[i*2+1]/20)*20;for(let j=i;j<i+3&&j<count;j++){u[j*2]-=a;u[j*2+1]-=b}}return u}
+/* ---- mesh quantization: 16-bit positions, 8-bit normals and colours ---- */
+const I8=v=>Math.max(-127,Math.min(127,Math.round(v*127)));
+function smallAttrs(g){const c=g.attributes.color;if(c&&!(c.array instanceof Uint8Array)){const n=c.count,o=new Uint8Array(n*4);for(let i=0;i<n;i++){o[i*4]=Math.min(255,c.getX(i)*255+.5);o[i*4+1]=Math.min(255,c.getY(i)*255+.5);o[i*4+2]=Math.min(255,c.getZ(i)*255+.5);o[i*4+3]=c.itemSize>3?c.getW(i)*255+.5:255}g.setAttribute('color',new THREE.BufferAttribute(o,4,true))}}
+/* a placed mesh: position, scale carry the range, so vertices fit in 16 bits */
+export function pack(mesh){const g=packSteps(mesh);while(!g.next().done);return mesh}
+function* packSteps(mesh){const g=mesh.geometry,p=g.attributes.position;if(!(p.array instanceof Float32Array))return mesh;g.computeBoundingBox();const b=g.boundingBox,c=b.getCenter(new THREE.Vector3()),e=b.getSize(new THREE.Vector3()).multiplyScalar(.5);for(const k of'xyz')e[k]=Math.max(e[k],.02);const n=p.count,o=new Int16Array(n*4),q=g.attributes.normal,m=new Int8Array(n*4);
+ for(let i=0;i<n;i++){if(i%9000===8999)yield;o[i*4]=Math.round((p.getX(i)-c.x)/e.x*32767);o[i*4+1]=Math.round((p.getY(i)-c.y)/e.y*32767);o[i*4+2]=Math.round((p.getZ(i)-c.z)/e.z*32767);let x=q.getX(i)*e.x,y=q.getY(i)*e.y,z=q.getZ(i)*e.z;const l=Math.hypot(x,y,z)||1;m[i*4]=I8(x/l);m[i*4+1]=I8(y/l);m[i*4+2]=I8(z/l)}
+ g.setAttribute('position',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(o,4),3,0,true));g.setAttribute('normal',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(m,4),3,0,true));smallAttrs(g);g.boundingBox=new THREE.Box3(new THREE.Vector3(-1,-1,-1),new THREE.Vector3(1,1,1));g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),Math.sqrt(3));mesh.position.copy(c);mesh.scale.copy(e);return mesh}
+/* a shared part: half-float positions, so instance matrices stay simple */
+export function packPart(g){const p=g.attributes.position,n=p.count;if(!(p.array instanceof Float32Array))return g;const H=THREE.DataUtils.toHalfFloat,o=new Uint16Array(n*4),q=g.attributes.normal,m=new Int8Array(n*4);g.computeBoundingSphere();g.computeBoundingBox();for(let i=0;i<n;i++){o[i*4]=H(p.getX(i));o[i*4+1]=H(p.getY(i));o[i*4+2]=H(p.getZ(i));m[i*4]=I8(q.getX(i));m[i*4+1]=I8(q.getY(i));m[i*4+2]=I8(q.getZ(i))}
+ g.setAttribute('position',new THREE.Float16BufferAttribute(o,4));g.setAttribute('normal',new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(m,4),3,0,true));smallAttrs(g);return g}
+/* ---- draw call batching: many small meshes become one per material ---- */
+export function* flattenSteps(root,quant=false){
+ root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),found=[],buckets=new Map();
+ root.traverse(o=>{if(o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh&&!Array.isArray(o.material)&&!o.material.transparent&&o.material.side!==THREE.BackSide&&o.material.isMeshStandardMaterial)found.push(o)});let k=0;
+ for(const o of found){const m=o.material,plain=!m.map&&!m.normalMap&&!m.emissiveMap&&m.emissive.getHex()===0&&!m.isMeshPhysicalMaterial&&!m.userData.keep,target=plain?SOLID[m.metalness>.3?1:0]:m;
+  const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();widen(g);g.applyMatrix4(inv.clone().multiply(o.matrixWorld));const n=g.attributes.position.count;g.morphAttributes={};g.morphTargetsRelative=false;if(!g.attributes.normal)g.computeVertexNormals();
+  if(plain){const had=g.attributes.color,c=new Float32Array(n*4),r=m.color.r,gg=m.color.g,b=m.color.b,ly=(LAYER[m.name]||m.userData.layer||0)*32/255;for(let i=0;i<n;i++){c[i*4]=had?r*had.getX(i):r;c[i*4+1]=had?gg*had.getY(i):gg;c[i*4+2]=had?b*had.getZ(i):b;c[i*4+3]=m===SOLID[0]||m===SOLID[1]?(had?had.getW(i):0):ly}g.setAttribute('color',new THREE.BufferAttribute(c,4));if(!g.userData.keepUV)g.setAttribute('uv',new THREE.BufferAttribute(boxUV(g.attributes.position,g.attributes.normal,n),2))}
+  else if(!g.attributes.uv)g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(n*2),2));
+  for(const a of Object.keys(g.attributes))if(!['position','normal','uv','color'].includes(a)||(a==='color'&&!plain&&!m.vertexColors))g.deleteAttribute(a);
+  let b=buckets.get(target);if(!b)buckets.set(target,b={l:[],cast:false});b.l.push(g);b.cast||=o.castShadow;o.removeFromParent();if(++k%40===0)yield}
+ for(const[m,b]of buckets){const g=b.l.length>1?mergeGeometries(b.l):b.l[0];if(!g)continue;const o=new THREE.Mesh(g,m);o.castShadow=b.cast;o.receiveShadow=true;yield;if(quant)yield*packSteps(o);root.add(o);yield}
+ return root}
+export function flatten(root,quant=false){const g=flattenSteps(root,quant);let r;do r=g.next();while(!r.done);return root}
+/* ---- sign atlas: every sign in the city shares one picture ---- */
+export class Atlas{
+ constructor(renderer,cols,rows,cw,ch,opt={}){const{lit,...mo}=opt;Object.assign(this,{renderer,cols,rows,cw,ch});const c=document.createElement('canvas');c.width=cols*cw;c.height=rows*ch;this.tex=new THREE.CanvasTexture(c);this.tex.colorSpace=THREE.SRGBColorSpace;this.tex.anisotropy=8;this.tex.generateMipmaps=true;this.small=document.createElement('canvas');this.small.width=cw;this.small.height=ch;this.slots=new Map();this.next=0;
+  this.mat=new THREE.MeshStandardMaterial({map:this.tex,roughness:.6,side:THREE.DoubleSide,...mo});if(lit){this.mat.emissive.set('#fff');this.mat.emissiveMap=this.tex;this.mat.emissiveIntensity=.12}renderer.initTexture(this.tex)}
+ slot(key,draw){let s=this.slots.get(key);if(s===undefined){s=this.next++%(this.cols*this.rows);for(const[k,v]of this.slots)if(v===s){this.slots.delete(k);break}this.slots.set(key,s);const k=this.small.getContext('2d');k.setTransform(1,0,0,1,0,0);k.clearRect(0,0,this.cw,this.ch);draw(k,this.cw,this.ch);const t=new THREE.CanvasTexture(this.small);t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=false;const x=s%this.cols,y=Math.floor(s/this.cols);this.renderer.copyTextureToTexture(new THREE.Vector2(x*this.cw,(this.rows-1-y)*this.ch),t,this.tex);t.dispose()}
+  const x=s%this.cols,y=Math.floor(s/this.cols),e=.5;return[(x*this.cw+e)/(this.cols*this.cw),1-((y+1)*this.ch-e)/(this.rows*this.ch),((x+1)*this.cw-e)/(this.cols*this.cw),1-(y*this.ch+e)/(this.rows*this.ch)]}
+ plane(w,h,key,draw){const g=new THREE.PlaneGeometry(w,h),[a,b,c,d]=this.slot(key,draw),u=g.attributes.uv;u.setXY(0,a,d);u.setXY(1,c,d);u.setXY(2,a,b);u.setXY(3,c,b);return g}}
