@@ -94,7 +94,7 @@ export function behind(m,kind){m.userData.keep=true;return hook(m,'behind'+kind,
  bw_=modelMatrix*instanceMatrix;
  #endif
  {mat3 bm_=mat3(bw_);vec3 bs_=vec3(dot(bm_[0],bm_[0]),dot(bm_[1],bm_[1]),dot(bm_[2],bm_[2]));vBc=((cameraPosition-bw_[3].xyz)*bm_)/bs_;vBs=(uSun*bm_)/bs_;vBz=vec2(projectionMatrix[2][2],projectionMatrix[3][2]);vec3 q_=fract(bw_[3].xyz*vec3(.1931,.3717,.2473));q_+=dot(q_,q_.yzx+19.19);vBi=fract((q_.x+q_.y)*q_.z);vBp=position;}
- ${kind==='room'?'float va_=floor(uv.x/2.+.0005);vBl=vec2(uv.x-2.*va_,uv.y);if(abs(va_-floor(vBi*3.999))>.5)transformed=vec3(0.,0.,1e4);':'vBl=vec2(1.);'}`).replace('#include <project_vertex>','#include <project_vertex>\nvBv=mvPosition.xyz;')
+ ${kind==='room'?'float va_=floor(uv.x/2.+.0005);vBl=vec2(uv.x-2.*va_,uv.y);':'vBl=vec2(1.);'}`).replace('#include <project_vertex>','#include <project_vertex>\nvBv=mvPosition.xyz;')
   .replace('#include <shadowmap_vertex>','#if defined(USE_SHADOWMAP)||defined(USE_ENVMAP)\nworldPosition=bw_*vec4(position.xy,.03,1.);\n#endif\n#include <shadowmap_vertex>');
  s.fragmentShader='varying vec3 vBp,vBv,vBs;flat varying vec3 vBc;flat varying vec2 vBz;flat varying float vBi;varying vec2 vBl;uniform float uNight,uRooms;uniform vec3 uSunCol;\n'+s.fragmentShader.replace('void main() {',`void main() {
  if(vBc.z<=.02)discard;float bt_=vBc.z/(vBc.z-vBp.z);vec3 bh_=mix(vBc,vBp,bt_);if(vBp.z<-.0005&&(abs(bh_.x)>.585||abs(bh_.y)>.875))discard;

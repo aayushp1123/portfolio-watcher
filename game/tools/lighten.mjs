@@ -1,0 +1,3 @@
+import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';import {weld,simplify,dequantize,quantize,unpartition,prune} from '@gltf-transform/functions';import {MeshoptSimplifier} from 'meshoptimizer';
+await MeshoptSimplifier.ready;const io=new NodeIO().registerExtensions(ALL_EXTENSIONS);const tri=d=>d.getRoot().listMeshes().flatMap(m=>m.listPrimitives()).map(p=>((p.getIndices()||p.getAttribute('POSITION')).getCount()/3)|0);
+const [,,f,r,e]=process.argv;const d=await io.read(f+'.glb');const a=tri(d);await d.transform(dequantize(),weld(),simplify({simplifier:MeshoptSimplifier,ratio:+r,error:+e,lockBorder:false}),prune(),quantize());console.log(f,a.join(),'->',tri(d).join());await io.write(f+'_s.glb',d);
