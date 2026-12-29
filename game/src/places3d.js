@@ -10,6 +10,8 @@ export const MUSEUM={x:mus[0],z:mus[1],a:MA};
 /* big bridges: middle, heading, half length of the high deck, deck height, ramp length, half width */
 export const BR=[{n:'ben',x:12456,z:20559.6,a:.2246,L:485.2,H:41.3,R:450,w:18.6,name:'Ben Franklin Bridge',long:'North–South'},{n:'whitman',x:12874,z:25874,a:.2193,L:539.8,H:46.3,R:450,w:13,name:'Walt Whitman Bridge',long:'Schuylkill Exp'},{n:'betsy',x:18430,z:17114,a:.507,L:222,H:41.3,R:450,w:14.2,name:'Betsy Ross Bridge',long:'Betsy Ross'}];
 const along=(b,x,z)=>{const c=Math.cos(b.a),s=Math.sin(b.a),dx=x-b.x,dz=z-b.z;return[dx*c+dz*s,-dx*s+dz*c]},rise=(b,s)=>{s=Math.abs(s);if(s<b.L)return b.H;const t=1-(s-b.L)/b.R;return t<=0?0:b.H*t*t*(3-2*t)};
+/* the map lists the bridge towers as buildings too, and some real ones reach into the deck: 0 = leave out, else the height that fits */
+export function underDeck(pts,h){for(const b of BR){let q=1e9,s0=0;for(const p of pts){const[s,t]=along(b,p[0],p[1]);if(Math.abs(s)<b.L+b.R&&Math.abs(t)<q){q=Math.abs(t);s0=s}}if(q>b.w+1)continue;const r=rise(b,s0);if(h>90)return 0;if(r<7)return q<b.w-4?0:h;return Math.min(h,r-3)}return h}
 /* how high the road deck carries you; you only get on at the foot of a ramp */
 export function lift(o){for(const b of BR){if(Math.abs(o.x-b.x)>1050||Math.abs(o.z-b.z)>700)continue;const[s,t]=along(b,o.x,o.z);if(Math.abs(t)>b.w+2||Math.abs(s)>b.L+b.R)continue;const h=rise(b,s);if(h<2.4||o.up===b){o.up=b;return o.lift=h}}o.up=null;return o.lift=0}
 export const board=(o,road)=>{for(const b of BR){const[s,t]=along(b,o.x,o.z);if(road===0&&Math.abs(t)<b.w+2&&Math.abs(s)<b.L+b.R)o.up=b}};
