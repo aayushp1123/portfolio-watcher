@@ -7,7 +7,7 @@ def piece(V,F,Cc,cx,cy,w,d,h,bev,ang,tint,rg,chip=0,mid=0):
     c,s=math.cos(ang),math.sin(ang); tx,ty=rg.uniform(-1,1)*.012,rg.uniform(-1,1)*.012; rings=[(0,-.004),(bev*.35,bev*-.45),(bev,0)] if not mid else [(0,-.004),(bev*.3,-bev*.5),(bev,-bev*.08),(min(w,d)*.27,bev*.22)]
     base=len(V); N=8
     for k,(ins,dz) in enumerate(rings):
-        hw,hd=w/2-ins,d/2-ins; r=min(hw,hd)*(.22 if not mid else .45)
+        hw,hd=w/2-ins,d/2-ins; r=min(min(hw,hd)*(.22 if not mid else .45),.012 if min(w,d)>.3 else 1)
         pts=[(hw-r,-hd),(hw,-hd+r),(hw,hd-r),(hw-r,hd),(-hw+r,hd),(-hw,hd-r),(-hw,-hd+r),(-hw+r,-hd)]
         for j,(x,y) in enumerate(pts):
             if chip and k: q=chip*rg.random(); x*=1-q*.05; y*=1-q*.05

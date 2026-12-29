@@ -5,20 +5,20 @@ import {coat,mirrored,U} from './fx.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const R=Math.random,V=()=>new THREE.Vector3(),SET={},paints=new Map();
 /* surface of every part that is not paint or glass: [roughness, metalness, lamp kind] */
-const SURF={trim:[.62,.1],black:[.7,0],chrome:[.1,1],rim:[.24,.95],tyre:[.93,0],reflector:[.08,1],plate:[.45,0],interior:[.85,0],seat:[.9,0],white:[.35,0],cream:[.6,0],pole:[.3,.2],frame:[.3,.1],headlight:[.06,.1,1],taillight:[.12,0,2],signal:[.15,0,3],sirenr:[.08,0,4],sirenb:[.08,0,5],glow:[.5,0,6],yellow:[.35,0]};
-const KINDS=['sedan','hatch','suv','pickup','van','coupe','police','policesuv','taxi','bus','truck','garbage'],INSIDE=['interior','seat','pole','cream'];
-export const SIZE={sedan:[2.4,.95],hatch:[2.15,.92],suv:[2.4,1],pickup:[2.85,1.02],van:[2.95,1.04],coupe:[2.4,.97],police:[2.5,.95],policesuv:[2.5,1],taxi:[2.4,.95],bus:[6.3,1.32],truck:[3.7,1.2],garbage:[4.1,1.27]};
+const SURF={trim:[.62,.1],black:[.7,0],chrome:[.1,1],rim:[.24,.95],tyre:[.93,0],reflector:[.08,1],plate:[.45,0],interior:[.85,0],seat:[.9,0],white:[.35,0],cream:[.6,0],pole:[.3,.2],frame:[.3,.1],headlight:[.06,.1,1],taillight:[.12,0,2],signal:[.15,0,3],sirenr:[.08,0,4],sirenb:[.08,0,5],glow:[.5,0,6],yellow:[.35,0],alloy:[.38,.9],engine:[.5,.8],spring:[.35,.2],gold:[.3,.9],seatb:[.8,0],steelk:[.45,.6]};
+const KINDS=['sedan','hatch','suv','pickup','van','coupe','police','policesuv','taxi','bus','truck','garbage','mx','buggy'],INSIDE=['interior','seat','pole','cream'];
+export const SIZE={sedan:[2.4,.95],hatch:[2.15,.92],suv:[2.4,1],pickup:[2.85,1.02],van:[2.95,1.04],coupe:[2.4,.97],police:[2.5,.95],policesuv:[2.5,1],taxi:[2.4,.95],bus:[6.3,1.32],truck:[3.7,1.2],garbage:[4.1,1.27],mx:[1.08,.36],buggy:[2.0,.95]};
 export async function loadVehicles(){await Promise.all(KINDS.map(async k=>{const lods=await Promise.all((k==='bus'?['','_lo','_lo']:['','_mid','_lo']).map(async t=>{const s=(await loadGLB(`k/${k==='bus'?k:'v_'+k}${t}.glb`)).scene;s.updateMatrixWorld(true);const P=[],G=[],T=[];
   s.traverse(o=>{if(!o.isMesh)return;const m=o.material,g=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrixWorld),n=g.attributes.position.count,had=g.attributes.color,c=new Float32Array(n*3),S=new Float32Array(n*3),q=m.name.startsWith('stripe')||/^(bus(body|blue|red)|polnavy)$/.test(m.name)?[.24,.1]:SURF[m.name]||[.6,0],paint=m.name==='paint',kind=q[2]||(k==='bus'&&INSIDE.includes(m.name)?7:0);
    for(const a of Object.keys(g.attributes))if(!['position','normal'].includes(a))g.deleteAttribute(a);
    for(let i=0;i<n;i++){const v=had?had.getX(i):1;c[i*3]=v*(paint?1:m.color.r);c[i*3+1]=v*(paint?1:m.color.g);c[i*3+2]=v*(paint?1:m.color.b);S[i*3]=q[0];S[i*3+1]=q[1];S[i*3+2]=kind}
    g.setAttribute('color',new THREE.BufferAttribute(c,3));if(m.name==='glass'){g.deleteAttribute('color');G.push(g)}else if(paint)P.push(g);else{g.setAttribute('aS',new THREE.BufferAttribute(S,3));g.userData.tyre=m.name==='tyre';T.push(g)}});
   // find the wheels from the tyres, then tell every wheel vertex which hub it turns around
-  const hubs=[],b=new THREE.Box3(),p=V();for(const g of T)if(g.userData.tyre){const a=g.attributes.position;for(let i=0;i<a.count;i++){p.fromBufferAttribute(a,i);const sx=p.x>0?1:0,id=sx+(p.z>0?2:0);(hubs[id]||=new THREE.Box3()).expandByPoint(p)}}
+  const hubs=[],b=new THREE.Box3(),p=V();for(const g of T)if(g.userData.tyre){const a=g.attributes.position;for(let i=0;i<a.count;i++){p.fromBufferAttribute(a,i);const sx=p.x>0?1:0,id=k==='mx'?sx:sx+(p.z>0?2:0);(hubs[id]||=new THREE.Box3()).expandByPoint(p)}}
   const H=hubs.map((h,i)=>({c:h.getCenter(V()),r:(h.max.y-h.min.y)/2,z0:h.min.z-.03,z1:h.max.z+.03,front:i%2}));
   for(const g of T){const a=g.attributes.position,W=new Float32Array(a.count*4);for(let i=0;i<a.count;i+=3){let h=null;for(const q of H)if(q){let ok=true;for(let j=0;j<3;j++){p.fromBufferAttribute(a,i+j);if(Math.hypot(p.x-q.c.x,p.y-q.c.y)>q.r+.004||p.z<q.z0||p.z>q.z1){ok=false;break}}if(ok){h=q;break}}if(h)for(let j=0;j<3;j++)W.set([h.c.x,h.c.y,h.c.z,h.front?2:1],(i+j)*4)}g.setAttribute('aW',new THREE.BufferAttribute(W,4))}
   return{paint:P.length?mergeGeometries(P):null,rest:mergeGeometries(T),glass:G.length?mergeGeometries(G):null}}));SET[k]={lods,r:.34}}));
- SET.bus.r=.5;SET.truck.r=SET.garbage.r=.45}
+ SET.bus.r=.5;SET.truck.r=SET.garbage.r=.45;SET.mx.r=.345;SET.buggy.r=.385}
 /* one material for all the rest: wheels turn and steer, lamps answer to the driver and the hour */
 const st={spin:{value:0},steer:{value:0},brake:{value:0},on:{value:1},siren:{value:0},time:U.uTime,night:U.uNight};
 const rest=mirrored(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1}),.03,true);{const old=rest.onBeforeCompile;rest.onBeforeCompile=(s,r)=>{old(s,r);Object.assign(s.uniforms,{uSpin:st.spin,uSteer:st.steer,uBrake:st.brake,uOn:st.on,uSiren:st.siren,uTime:st.time,uNight:st.night});

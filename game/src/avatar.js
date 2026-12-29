@@ -8,7 +8,7 @@ import {A,group} from './assets.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 const loader=new GLTFLoader(),texL=new THREE.TextureLoader(),load=u=>loader.loadAsync(u);
 const tex=(u,srgb)=>{const t=texL.load(u);t.flipY=false;if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
-const FIRST=['yn1','Male_Adult_01','Female_Adult_01','Male_Adult_12','Female_Adult_12','Male_Adult_17','Business_Female_01','Male_Adult_10','Female_Party_02'];
+const FIRST=['yn1','Male_Adult_01','Female_Adult_01','Male_Adult_12','Female_Adult_12','Male_Adult_17','Business_Female_01','Male_Adult_10','Female_Party_02','ynb','ync','ynd'];
 const LOWER=/^Bip01($|_Pelvis|_[LR]_(Thigh|Calf|Foot|Toe))/;
 const MAP={'DEF-hips':'Pelvis','DEF-spine001':'Spine','DEF-spine002':'Spine1','DEF-spine003':'Spine2','DEF-neck':'Neck','DEF-head':'Head'};
 for(const s of['L','R']){Object.assign(MAP,{['DEF-shoulder'+s]:s+'_Clavicle',['DEF-upper_arm'+s]:s+'_UpperArm',['DEF-forearm'+s]:s+'_Forearm',['DEF-hand'+s]:s+'_Hand',['DEF-thigh'+s]:s+'_Thigh',['DEF-shin'+s]:s+'_Calf',['DEF-foot'+s]:s+'_Foot',['DEF-toe'+s]:s+'_Toe0'});
@@ -48,7 +48,10 @@ const dyed=(m)=>{m.onBeforeCompile=s=>{s.uniforms.uDye=m.userData.dye;s.fragment
 /* how fast the body really travels in a clip: the speed at which a planted foot slides back under it */
 function strideOf(rig,mx,T){const N=60,ft=['L_Foot','R_Foot'].map(n=>rig.getObjectByName('Bip01_'+n)),P=[];for(let i=0;i<=N;i++){mx.setTime(T*i/N*.9999);rig.updateMatrixWorld(true);P.push(ft.map(b=>wp(b)))}const lo=Math.min(...P.flat().map(p=>p.y)),hi=Math.max(...P.flat().map(p=>p.y)),v=[];for(let i=0;i<N;i++)for(const f of[0,1]){const a=P[i][f],b=P[i+1][f];if(a.y<lo+(hi-lo)*.16&&b.y<lo+(hi-lo)*.16)v.push(Math.hypot(b.x-a.x,b.z-a.z)/(T/N))}v.sort((a,b)=>a-b);return v.length?v[v.length>>1]:0}
 /* clothes built piece by piece in Blender: folds are baked, colours are chosen here per piece, and a fine knit shows up close */
-export const FITS={night:['#15151a','#121216','#1b1b20','#e9e8e3','#17171a','#dcd8cc','#4a4e56','#8b9097','#fff','#c9ced4']};const SHEEN=[.86,.84,.92,.9,.7,.55,.78,.38,.9,.35];let KNIT;
+export const FITS={night:['#26262d','#212128','#2f2f37','#e9e8e3','#17171a','#dcd8cc','#4a4e56','#8b9097','#fff','#c9ced4'],
+ smoke:['#5d6167','#3d4d66','#6a6e75','#e9e8e3','#2a2c30','#c9a268','#a9793f','#8b9097','#fff','#e6e7e8'],gold:['#1a1a1c','#1d2027','#26262a','#e9e8e3','#17171a','#e6e2d6','#1c1c1f','#8b9097','#fff','#e2b21c'],
+ royal:['#1f3f8f','#16181d','#2a4da5','#e9e8e3','#17171a','#f0efe9','#dcdad2','#8b9097','#fff','#f2f2f2'],green:['#0f5a3c','#8b9097','#14704b','#e9e8e3','#17171a','#f0efe9','#f2f1ec','#c9ced4','#fff','#eef2ee'],
+ red:['#8f1f24','#1a1a1d','#a32a30','#e9e8e3','#17171a','#efece2','#20201f','#8b9097','#fff','#f2f2f2'],sand:['#b9a384','#5a5346','#c6b293','#f2efe6','#2b2a28','#e0d6c0','#b98a4c','#8b9097','#fff','#4a4438'],white:['#e4e3de','#1b2434','#efeeea','#1b1b1e','#17171a','#efece2','#f2f1ec','#8b9097','#fff','#1b2434']};const SHEEN=[.86,.84,.92,.9,.7,.55,.78,.38,.9,.35];let KNIT;
 const paint=(u,l)=>l.forEach((c,i)=>u[i].set(c));
 function wearable(base,name){const m=new THREE.MeshStandardMaterial({map:tex(`av/${name}_wear_color.webp`),normalMap:tex(`av/${name}_wear_normal.webp`),roughness:.85});KNIT||=tex('m/knit_nor_gl.webp');const pal=Array.from({length:10},()=>new THREE.Color());paint(pal,FITS.night);m.userData.pal=pal;return stitched(m)}
 const stitched=m=>{m.onBeforeCompile=s=>{s.uniforms.uPal={value:m.userData.pal};s.uniforms.uSh={value:SHEEN};s.uniforms.tKnit={value:KNIT};s.vertexShader='attribute float _part;varying float vPart;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPart=_part;');
@@ -82,7 +85,7 @@ export function makeHuman(look={}){
   const bone=n=>model.getObjectByName('Bip01_'+n),mixer=new THREE.AnimationMixer(model);
   h={root,turn,lift,model,mixer,base,bone,meshes,now:{},extras:[],rest:model.scale.clone(),probe:[['L_Toe0',.02],['R_Toe0',.02],['L_Foot',.08],['R_Foot',.08],['Pelvis',.13],['Head',.12],['L_Hand',.04],['R_Hand',.04]].map(([n,r])=>[bone(n),r])}}
  h.model.scale.copy(h.rest).multiplyScalar(base.scale*(look.height||.95+Math.random()*.1));for(const o of h.meshes)o.castShadow=true;h.root.visible=true;h.lift.position.y=0;
- if(h.model.userData.wear)for(const p of h.model.userData.wear)paint(p,FITS[look.fit]||FITS.night);const plain=look.keep||/^yn/.test(base.name)||/Police|Construction|Medical|Chef/.test(base.name);if(h.model.userData.dye)h.model.userData.dye.value.set(plain?0:(Math.random()-.5)*5.6,plain?1:.55+Math.random()*.7,plain?1:.72+Math.random()*.5);return h}
+ if(h.model.userData.wear)for(const p of h.model.userData.wear)paint(p,FITS[look.fit]||(look.keep?FITS.night:Object.values(FITS)[Math.random()*8|0]));const plain=look.keep||/^yn/.test(base.name)||/Police|Construction|Medical|Chef/.test(base.name);if(h.model.userData.dye)h.model.userData.dye.value.set(plain?0:(Math.random()-.5)*5.6,plain?1:.55+Math.random()*.7,plain?1:.72+Math.random()*.5);return h}
 export function releaseHuman(h){h.root.removeFromParent();for(const e of h.extras)e.removeFromParent();h.extras.length=0;h.pose=null;h.mixer.stopAllAction();h.now={};if(h.held)hold(h,null);if(h.base.free.length<6)h.base.free.push(h);else{h.mixer.uncacheRoot(h.model);for(const o of h.meshes)if(o.userData.dye)o.material.dispose()}}
 function play(h,layer,name,rate){
  const c=h.base.clips[name]||h.base.clips.idle,cur=h.now[layer];
@@ -99,7 +102,7 @@ export function animate(h,dt,state,speed=0,extra=0,upper=null){
  const up=upper||lower;play(h,'hi',up,up===lower?rate:up==='stab'?1.6:up==='reload'?1.2:1);
  h.mixer.update(dt);
  const yaw=(h.base.clips[lower]||h.base.clips.idle).yaw||0;h.turn.rotation.y=yaw;
- h.pose?.(h);h.root.updateMatrixWorld(true);let low=1e9;for(const[b,r]of h.probe){b.getWorldPosition(tmp);low=Math.min(low,tmp.y-r)}
+ h.pose?.(h);h.root.updateMatrixWorld(true);if(h.ride)return;let low=1e9;for(const[b,r]of h.probe){b.getWorldPosition(tmp);low=Math.min(low,tmp.y-r)}
  const off=low-h.root.position.y;if(isFinite(off))h.lift.position.y-=state==='jump'?0:off/h.root.scale.y}
 export function hold(h,kind){
  if(h.held){h.held.parent.remove(h.held);h.held=null}if(!kind)return;

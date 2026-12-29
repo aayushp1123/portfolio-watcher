@@ -1,5 +1,6 @@
 // Philadelphia landmarks, distant skyline, clouds, stars and minimap.
 import * as THREE from 'three';
+import {worn} from './fx.js';
 import {model} from './kit.js';
 export const SPOT={};
 export async function buildLandmarks({scene,MAP,std,mat,lit,roads,pool,plaza}){
@@ -16,10 +17,8 @@ export async function buildLandmarks({scene,MAP,std,mat,lit,roads,pool,plaza}){
  /* ---- Art Museum steps: terrace then stairs falling toward City Hall ---- */
  const m=ll(-75.1810,39.9656),ch=ll(-75.1636,39.9526),ang=Math.atan2(ch[1]-m[1],ch[0]-m[0]),u=[Math.cos(ang),Math.sin(ang)],v=[-u[1],u[0]];
  const O=[m[0]+u[0]*75,m[1]+u[1]*75],at=(s,t)=>[O[0]+u[0]*s+v[0]*t,O[1]+u[1]*s+v[1]*t],H=6,RUN=18,W=17;
- const st=group(O[0],O[1],-ang);add(st,BOX,stone,-8,H/2,0,16,H,W*2);
- {const g=new THREE.PlaneGeometry(16,W*2).rotateX(-Math.PI/2),p=g.attributes.position,q=g.attributes.uv;for(let i=0;i<p.count;i++)q.setXY(i,p.getX(i)/4,p.getZ(i)/4);add(st,g,plaza,-8,H+.012,0)}
- for(let i=0;i<30;i++){const h=H*(1-(i+1)/30);if(h>0)add(st,BOX,i%10===9?stone2:stone,i*RUN/30+RUN/60,h/2,0,RUN/30,h,W*2)}
- for(const s of[-1,1]){add(st,BOX,stone2,-8,H+.4,s*(W+.5),16,.8,1);for(let i=0;i<6;i++)add(st,BOX,stone2,i*3+1.5,H*(1-i/6)/2+.2,s*(W+.5),3,H*(1-i/6)+.4,1);
+ const st=group(O[0],O[1],-ang);{const g=model('musteps');g.traverse(o=>{if(o.isMesh){const m=o.material.clone();m.vertexColors=true;m.roughness=.88;o.material=worn(m,'#9a8256',.3,.22);o.castShadow=o.receiveShadow=true}});st.add(g)}
+ for(const s of[-1,1]){
   for(const x of[-12,-2]){add(st,CYL,bronze,x,H+2.4,s*(W-1.5),.12,4.8,.12);add(st,BALL,lamp,x,H+5,s*(W-1.5),.35,.45,.35)}}
  wall(at(-16,-W-1),at(RUN,-W-1));wall(at(-16,W+1),at(RUN,W+1));
  const height=(x,z)=>{const dx=x-O[0],dz=z-O[1],s=dx*u[0]+dz*u[1],t=dx*v[0]+dz*v[1];if(s<=-15&&s>-89&&Math.abs(t)<50)return H;return s<-16||s>RUN||Math.abs(t)>W?0:s<0?H:H*(1-s/RUN)};

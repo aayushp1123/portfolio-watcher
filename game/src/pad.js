@@ -52,7 +52,7 @@ export function makePad({ onMap = null, onPress = () => {}, onMenu = () => {}, p
   let ignoredKey = null;       // key that closed a menu: its auto-repeat must not reach the game
 
   function clearFields() {
-    Object.assign(pad, { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, sprint: false, brake: false, aim: false, horn: false });
+    Object.assign(pad, { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, sprint: false, brake: false, aim: false, horn: false, lift: false });
   }
   clearFields();
 
@@ -201,7 +201,7 @@ export function makePad({ onMap = null, onPress = () => {}, onMenu = () => {}, p
 
     if (pad.menu) return;
     const holdA = held[BTN.A] && !ignoreA;
-    Object.assign(pad, { lx, ly, rx, ry, lt, rt, sprint: holdA, brake: holdA, aim: lt > AIM_ON, horn: !!held[BTN.LS] });
+    Object.assign(pad, { lx, ly, rx, ry, lt, rt, sprint: holdA, brake: holdA, lift: !!held[BTN.RB], aim: lt > AIM_ON, horn: !!held[BTN.LS] });
   };
 
   /** True once per A press. Reads the controller itself, so poll() need not be running yet. */
@@ -230,7 +230,7 @@ export function helpHTML() {
   return `<div class="pad-help"><div class="pad-cols">${table('Controller: on foot', [
     ['Left stick', 'Move, click to crouch'], ['Right stick', 'Look, click to recenter'], ['A (hold)', 'Sprint'], ['X', 'Jump'], ['B', 'Roll'],
     ['Y', 'Open door, get in car'], ['LT / RT', 'Aim / attack'], ['LB / RB', 'Change weapon / reload']])}${table('Controller: driving', [
-    ['Right trigger', 'Gas'], ['Left trigger', 'Brake, reverse'], ['Left stick', 'Steer, click for horn'], ['A', 'Handbrake'], ['Y', 'Get out']])}${table('Controller: any time', [
+    ['Right trigger', 'Gas'], ['Left trigger', 'Brake, reverse'], ['Left stick', 'Steer, click for horn'], ['A', 'Handbrake'], ['Hold RB', 'Wheelie on a dirt bike'], ['Y', 'Get out']])}${table('Controller: any time', [
     ['D-pad up', 'Weather'], ['D-pad right', 'Skip time'], ['D-pad down', 'Walk or jog'], ['D-pad left', 'Camera'], ['View', 'Map'], ['Menu', 'Settings']])}</div>
 <details><summary>Keyboard and mouse</summary><div class="pad-cols">${table('Moving', [
     ['WASD', 'Move'], ['Shift', 'Sprint'], ['Space', 'Jump'], ['Q', 'Roll'], ['C', 'Crouch'], ['Z', 'Walk'], ['E', 'Door or car']])}${table('Everything else', [

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {loadGLB} from './merge.js';
 import {instances,group} from './assets.js';
-import {deep} from './fx.js';
+import {deep,worn} from './fx.js';
 const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,16),R=Math.random,S={};
 export async function loadCity(){
  await Promise.all(Object.entries({gothic:['gothic_statue',3.4],bust:['marble_bust_01',1],horse:['horse_statue_01',5],lion:['lion_head',1.5],flower:['flower_gazania',.45],pot:['potted_plant_04',.8],laptop:['classic_laptop',.24],wine:['wine_bottles_01',.35],bananas:['bananas',.18]}).map(async([k,[n,h]])=>{
@@ -13,9 +13,9 @@ function slabHeight(map){const c=document.createElement('canvas');c.width=c.heig
 export function groundScans(M){
  const L=new THREE.TextureLoader(),t=(n,srgb,rep=1)=>{const x=L.load(`m/${n}.jpg`);x.wrapS=x.wrapT=THREE.RepeatWrapping;x.anisotropy=16;x.repeat.set(rep,rep);if(srgb)x.colorSpace=THREE.SRGBColorSpace;return x};
  const set=(m,n,color,rep,ns=1)=>{m.map=t(n+'_diff',1,rep);m.bumpMap=null;m.normalMap=t(n+'_nor_gl',0,rep);m.normalScale.set(ns,ns);m.color.set(color);m.needsUpdate=true};
- set(M.road,'road','#c9c9cc',1,1.2);const slabs=M.walk.map;M.walk.normalMap=t('walk_nor_gl',0,2);M.walk.bumpMap=null;M.walk.map=slabs;M.walk.color.set('#fff');M.walk.needsUpdate=true;deep(M.walk,slabHeight(slabs),1.8);set(M.ground,'paving','#b5aba0',1.6,1.3);set(M.grass,'grass','#d5e6b8',2.5,1.4);
+ set(M.road,'road','#d2cabd',1,1.2);const slabs=M.walk.map;M.walk.normalMap=t('walk_nor_gl',0,2);M.walk.bumpMap=null;M.walk.map=slabs;M.walk.color.set('#fff');M.walk.needsUpdate=true;deep(M.walk,slabHeight(slabs),1.8);set(M.ground,'paving','#b5aba0',1.6,1.3);set(M.grass,'grass','#cdc793',2.5,1.4);
  const ht=(n,rep)=>{const x=t(n,0,rep);return x};deep(M.road,ht('road_disp',1),2.2);deep(M.ground,ht('paving_disp',1.6),4.5,30);deep(M.grass,ht('grass_disp',2.5),5,18);
- M.dirt=new THREE.MeshStandardMaterial({roughness:1});set(M.dirt,'dirt','#cfc2ae',1.5,1.4)}
+ worn(M.road,'#8a7258',.45,.30);worn(M.ground,'#8d7759',.4,.2);worn(M.walk,'#94836a',.35,.16);worn(M.grass,'#9a8148',.42,.12);M.dirt=new THREE.MeshStandardMaterial({roughness:1});set(M.dirt,'dirt','#cfc2ae',1.5,1.4)}
 const inRing=(x,z,p)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
 /* ---- rowhomes on any empty frontage ---- */
 export function* infill(cx,cz,CH,segs,inside,rand,WID,blds,onAsphalt,blocked,building,ch,bt,flat,M){
