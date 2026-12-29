@@ -18,7 +18,7 @@ export function patchShaders(){
    if(nb>.5){float pen=clamp((shadowCoord.z-zb/nb)*150.,1.1,8.),l=0.;for(int i=0;i<14;i++){float r=sqrt((float(i)+.5)/14.)*pen,t=float(i)*2.3999632+rn;l+=texture2DCompare(shadowMap,shadowCoord.xy+vec2(cos(t),sin(t))*r*ts,shadowCoord.z);}shadow=l/14.;}
   `+s.slice(b);
  // sky fill kept well under the sun, so shade reads as shade
- C.envmap_physical_pars_fragment=C.envmap_physical_pars_fragment.replace('return PI * envMapColor.rgb * envMapIntensity;','return PI * envMapColor.rgb * envMapIntensity * .76;');
+ C.envmap_physical_pars_fragment=C.envmap_physical_pars_fragment.replace('return PI * envMapColor.rgb * envMapIntensity;','return PI * envMapColor.rgb * envMapIntensity * .95;');
  // light passing through skin and leaves
  C.lights_physical_pars_fragment=C.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',`
   #if defined(SKIN)
@@ -183,7 +183,7 @@ const DOWN=`varying vec2 vUv;uniform sampler2D tA;uniform vec2 uT;uniform float 
 void main(){vec3 r=s(vec2(0.))*.2+(s(vec2(-1,-1))+s(vec2(1,-1))+s(vec2(-1,1))+s(vec2(1,1)))*.125+(s(vec2(-2,0))+s(vec2(2,0))+s(vec2(0,2))+s(vec2(0,-2)))*.075;if(uFirst>.5){float l=max(r.r,max(r.g,r.b));r*=smoothstep(1.4,3.2,l);r/=1.+l*.02;}gl_FragColor=vec4(r,1.);}`;
 const UPS=`varying vec2 vUv;uniform sampler2D tA,tB;uniform vec2 uT;uniform float uK;void main(){vec3 s=vec3(0.);for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)s+=texture2D(tA,vUv+vec2(x,y)*uT).rgb*(x==0?2.:1.)*(y==0?2.:1.);gl_FragColor=vec4(texture2D(tB,vUv).rgb+s/16.*uK,1.);}`;
 const STREAK=`varying vec2 vUv;uniform sampler2D tA;uniform float uS,uFirst;void main(){vec3 s=vec3(0.);float w=0.;for(int i=-9;i<=9;i++){float k=exp(-float(i*i)*.035);vec3 c=texture2D(tA,vUv+vec2(float(i)*uS,0.)).rgb;if(uFirst>.5)c*=smoothstep(3.,9.,max(c.r,max(c.g,c.b)));s+=c*k;w+=k;}gl_FragColor=vec4(s/w,1.);}`;
-const FINAL=`varying vec2 vUv;uniform sampler2D tColor,tBloom,tStreak,tDepth;uniform vec2 uPx;uniform float uBloom,uFlare,uAsp,uSunVis,uSharp;uniform vec2 uSunUV;uniform vec3 uSunCol;uniform vec4 uGrade;
+const FINAL=`uniform float uNight;varying vec2 vUv;uniform sampler2D tColor,tBloom,tStreak,tDepth;uniform vec2 uPx;uniform float uBloom,uFlare,uAsp,uSunVis,uSharp;uniform vec2 uSunUV;uniform vec3 uSunCol;uniform vec4 uGrade;
 #include <common>
 void main(){vec3 c=texture2D(tColor,vUv).rgb;vec3 a=texture2D(tColor,vUv+vec2(uPx.x,0.)).rgb,b=texture2D(tColor,vUv-vec2(uPx.x,0.)).rgb,e=texture2D(tColor,vUv+vec2(0.,uPx.y)).rgb,f=texture2D(tColor,vUv-vec2(0.,uPx.y)).rgb;
  vec3 lo=min(c,min(min(a,b),min(e,f))),hi=max(c,max(max(a,b),max(e,f)));c=clamp(c+(c*4.-a-b-e-f)*uSharp,lo,hi); // crisp without halos
@@ -192,7 +192,7 @@ void main(){vec3 c=texture2D(tColor,vUv).rgb;vec3 a=texture2D(tColor,vUv+vec2(uP
  vec2 q=vUv-.5;c*=1.-dot(q,q)*.30;c*=uGrade.x;{float l_=dot(c,vec3(.2126,.7152,.0722));c=max(vec3(0.),mix(vec3(l_),c,uGrade.y));}gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
- {vec3 g_=gl_FragColor.rgb;g_=mix(g_,g_*g_*(3.-2.*g_),uGrade.z);float l_=dot(g_,vec3(.2126,.7152,.0722));g_+=uGrade.w*(vec3(-.010,-.002,.022)*(1.-smoothstep(0.,.42,l_))+vec3(.030,.008,-.026)*smoothstep(.35,.8,l_)*(1.-smoothstep(.0,.25,g_.b-g_.r)));gl_FragColor.rgb=g_;}
+ {vec3 g_=gl_FragColor.rgb;g_=mix(g_,g_*g_*(3.-2.*g_),uGrade.z);g_=mix(g_,pow(g_,vec3(.80)),1.-uNight*.7);g_=g_*(1.-.055*(1.-uNight))+.055*(1.-uNight);float l_=dot(g_,vec3(.2126,.7152,.0722));g_+=uGrade.w*(vec3(-.010,-.002,.022)*(1.-smoothstep(0.,.42,l_))+vec3(.030,.008,-.026)*smoothstep(.35,.8,l_)*(1.-smoothstep(.0,.25,g_.b-g_.r)));gl_FragColor.rgb=g_;}
  gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;}`;
 const VELV=`#include <common>
 #include <skinning_pars_vertex>
@@ -203,7 +203,7 @@ uniform mat4 uDelta,uPVP;varying vec4 vA,vB;void main(){
  vec4 w=modelMatrix*vec4(transformed,1.);vA=projectionMatrix*viewMatrix*w;vB=uPVP*(uDelta*w);gl_Position=vA;}`;
 const VELF=`varying vec4 vA,vB;uniform sampler2D tDepth;uniform vec2 uVRes;uniform float uScale;void main(){if(gl_FragCoord.z>texture2D(tDepth,gl_FragCoord.xy/uVRes).r+.0004)discard;gl_FragColor=vec4((vA.xy/vA.w-vB.xy/vB.w)*.5*uScale,0.,1.);}`;
 /* ================= water: refraction to a lit bed, caustics, ripples, mirror ================= */
-export function waterMaterial(depth){return new THREE.ShaderMaterial({uniforms:{uTime:U.uTime,uRain:U.uRain,uSun:U.uSun,uSunCol:U.uSunCol,tRipple:U.tRipple,tDome:U.tDome,tDome2:U.tDome2,uFade:U.uFade,tBed:{value:null},tMirror:{value:null},uMirror:{value:0},uMVP:{value:new THREE.Matrix4()},uDepth:{value:depth}},
+export function waterMaterial(depth){return new THREE.ShaderMaterial({uniforms:{uTime:U.uTime,uRain:U.uRain,uSun:U.uSun,uNight:U.uNight,uSunCol:U.uSunCol,tRipple:U.tRipple,tDome:U.tDome,tDome2:U.tDome2,uFade:U.uFade,tBed:{value:null},tMirror:{value:null},uMirror:{value:0},uMVP:{value:new THREE.Matrix4()},uDepth:{value:depth}},
  vertexShader:'varying vec3 vW,vN;varying vec4 vM;uniform mat4 uMVP;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=mat3(modelMatrix)*normal;vM=uMVP*w;gl_Position=projectionMatrix*viewMatrix*w;}',
  fragmentShader:`varying vec3 vW,vN;varying vec4 vM;uniform float uTime,uRain,uDepth,uMirror,uFade;uniform vec3 uSun,uSunCol;uniform sampler2D tRipple,tDome,tDome2,tBed,tMirror;\n`+DOME+PUDDLE+`
  vec3 dome(vec3 d){d.y=max(d.y,.004);vec2 u=domeUV(normalize(d));return mix(textureLod(tDome,u,0.).rgb,textureLod(tDome2,u,0.).rgb,uFade);}
