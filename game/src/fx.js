@@ -5,7 +5,7 @@ export const coarse=matchMedia('(pointer:coarse)').matches;
 export const FX={ao:true,shafts:true,fog:true,clouds:true,air:true,planar:!coarse,ssr:!coarse,blur:!coarse,bloom:true,flare:true,rooms:true,particles:true,displace:!coarse,birds:true,occlude:true,near:!coarse,depth:!coarse,mirror:true,blood:true};
 export const LABEL={ao:'Ambient occlusion',shafts:'Light shafts',fog:'Volumetric fog and lamp glow',clouds:'Volumetric clouds',air:'Atmosphere haze',planar:'River reflections',ssr:'Wet street reflections',blur:'Motion blur (moving things only)',bloom:'HDR bloom',flare:'Lens flare',rooms:'Rooms behind windows',particles:'Particles',displace:'Raised cobblestones',birds:'Bird flocks',occlude:'Skip blocks hidden behind buildings (faster)',near:'Full stonework further away',depth:'Deep surfaces (bricks, roads, stone)',mirror:'Street reflections in paint and glass',blood:'Blood'};
 const v2=(a=0,b=0)=>new THREE.Vector2(a,b),v3=(a=0,b=0,c=0)=>new THREE.Vector3(a,b,c);
-export const U={uTime:{value:0},uNight:{value:0},uWet:{value:.18},uRain:{value:0},uSun:{value:v3(0,1,0)},uSunCol:{value:new THREE.Color(1,1,1)},uCam:{value:v3()},tPrev:{value:null},uRes:{value:v2(1,1)},tDome:{value:null},tDome2:{value:null},uFade:{value:0},tRipple:{value:null},tNoise:{value:null},uRooms:{value:1},uCube:{value:null},uMir:{value:0},uRm:{value:Array.from({length:4},()=>new THREE.Vector4())},uRr:{value:Array.from({length:4},()=>new THREE.Vector2(1,0))}};
+export const U={uGrade:{value:new THREE.Vector4(.70,1.32,.34,.5)},uTime:{value:0},uNight:{value:0},uWet:{value:.18},uRain:{value:0},uSun:{value:v3(0,1,0)},uSunCol:{value:new THREE.Color(1,1,1)},uCam:{value:v3()},tPrev:{value:null},uRes:{value:v2(1,1)},tDome:{value:null},tDome2:{value:null},uFade:{value:0},tRipple:{value:null},tNoise:{value:null},uRooms:{value:1},uCube:{value:null},uMir:{value:0},uRm:{value:Array.from({length:4},()=>new THREE.Vector4())},uRr:{value:Array.from({length:4},()=>new THREE.Vector2(1,0))}};
 U.trueSun=v3(0,1,0);
 /* ================= shader library patches: soft shadows, skin, leaves ================= */
 const IGN='float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}\n';
@@ -87,12 +87,12 @@ export function behind(m,kind){m.userData.keep=true;return hook(m,'behind'+kind,
  #ifdef USE_INSTANCING
  bw_=modelMatrix*instanceMatrix;
  #endif
- {mat4 bi_=inverse(bw_);vBc=(bi_*vec4(cameraPosition,1.)).xyz;vBs=(bi_*vec4(uSun,0.)).xyz;vBz=vec2(projectionMatrix[2][2],projectionMatrix[3][2]);vec3 q_=fract(bw_[3].xyz*vec3(.1931,.3717,.2473));q_+=dot(q_,q_.yzx+19.19);vBi=fract((q_.x+q_.y)*q_.z);vBp=position;}
+ {mat3 bm_=mat3(bw_);vec3 bs_=vec3(dot(bm_[0],bm_[0]),dot(bm_[1],bm_[1]),dot(bm_[2],bm_[2]));vBc=((cameraPosition-bw_[3].xyz)*bm_)/bs_;vBs=(uSun*bm_)/bs_;vBz=vec2(projectionMatrix[2][2],projectionMatrix[3][2]);vec3 q_=fract(bw_[3].xyz*vec3(.1931,.3717,.2473));q_+=dot(q_,q_.yzx+19.19);vBi=fract((q_.x+q_.y)*q_.z);vBp=position;}
  ${kind==='room'?'float va_=floor(uv.x/2.+.0005);vBl=vec2(uv.x-2.*va_,uv.y);if(abs(va_-floor(vBi*3.999))>.5)transformed=vec3(0.,0.,1e4);':'vBl=vec2(1.);'}`).replace('#include <project_vertex>','#include <project_vertex>\nvBv=mvPosition.xyz;')
   .replace('#include <shadowmap_vertex>','#if defined(USE_SHADOWMAP)||defined(USE_ENVMAP)\nworldPosition=bw_*vec4(position.xy,.03,1.);\n#endif\n#include <shadowmap_vertex>');
  s.fragmentShader='varying vec3 vBp,vBv,vBs;flat varying vec3 vBc;flat varying vec2 vBz;flat varying float vBi;varying vec2 vBl;uniform float uNight,uRooms;uniform vec3 uSunCol;\n'+s.fragmentShader.replace('void main() {',`void main() {
  if(vBc.z<=.02)discard;float bt_=vBc.z/(vBc.z-vBp.z);vec3 bh_=mix(vBc,vBp,bt_);if(vBp.z<-.0005&&(abs(bh_.x)>.585||abs(bh_.y)>.875))discard;
- {float far_=clamp(length(vBp-bh_)/6.,0.,1.),z_=vBv.z*min(bt_,1.)+.020*(1.-far_)+.004;z_=min(z_,-.06);gl_FragDepth=.5-.5*(vBz.x*z_+vBz.y)/z_;}`)
+ {float d_=length(vBp-bh_),far_=d_<.35?d_*1.6:.56+.44*min(1.,(d_-.35)/6.),z_=vBv.z*min(bt_,1.)+(.045+.002*length(vBv))*(1.-far_)+.006;z_=min(z_,-.06);gl_FragDepth=.5-.5*(vBz.x*z_+vBz.y)/z_;}`)
   .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>\n{float k_=-vBp.z/max(vBs.z,.02);vec2 l_=vBp.xy+vBs.xy*k_;float s_=vBs.z>0.?smoothstep(.60,.57,abs(l_.x))*smoothstep(.89,.85,abs(l_.y)):0.;reflectedLight.directDiffuse*=s_;reflectedLight.directSpecular*=s_;}`)
   .replace('#include <opaque_fragment>',kind==='room'?`{float on_=step(.42,fract(vBi*37.7));vec3 sky_=vec3(.55,.62,.74)*.55+uSunCol*.16;outgoingLight=diffuseColor.rgb*(sky_*(.16+.95*vBl.x)*(1.-uNight*.985)+vec3(1.,.66,.34)*vBl.y*on_*(1.7*uNight+.16));}\n#include <opaque_fragment>`:kind==='glass'?`{vec3 v_=normalize(vBv);float f_=pow(1.-abs(dot(v_,normal)),4.);diffuseColor.a=clamp(.07+.75*f_,0.,.85);}\n#include <opaque_fragment>`:'#include <opaque_fragment>')})}
 export function roomTower(m){return hook(m,'tower',s=>{for(const k of['uNight','uRooms'])s.uniforms[k]=U[k];
@@ -177,15 +177,16 @@ const DOWN=`varying vec2 vUv;uniform sampler2D tA;uniform vec2 uT;uniform float 
 void main(){vec3 r=s(vec2(0.))*.2+(s(vec2(-1,-1))+s(vec2(1,-1))+s(vec2(-1,1))+s(vec2(1,1)))*.125+(s(vec2(-2,0))+s(vec2(2,0))+s(vec2(0,2))+s(vec2(0,-2)))*.075;if(uFirst>.5){float l=max(r.r,max(r.g,r.b));r*=smoothstep(1.4,3.2,l);r/=1.+l*.02;}gl_FragColor=vec4(r,1.);}`;
 const UPS=`varying vec2 vUv;uniform sampler2D tA,tB;uniform vec2 uT;uniform float uK;void main(){vec3 s=vec3(0.);for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)s+=texture2D(tA,vUv+vec2(x,y)*uT).rgb*(x==0?2.:1.)*(y==0?2.:1.);gl_FragColor=vec4(texture2D(tB,vUv).rgb+s/16.*uK,1.);}`;
 const STREAK=`varying vec2 vUv;uniform sampler2D tA;uniform float uS,uFirst;void main(){vec3 s=vec3(0.);float w=0.;for(int i=-9;i<=9;i++){float k=exp(-float(i*i)*.035);vec3 c=texture2D(tA,vUv+vec2(float(i)*uS,0.)).rgb;if(uFirst>.5)c*=smoothstep(3.,9.,max(c.r,max(c.g,c.b)));s+=c*k;w+=k;}gl_FragColor=vec4(s/w,1.);}`;
-const FINAL=`varying vec2 vUv;uniform sampler2D tColor,tBloom,tStreak,tDepth;uniform vec2 uPx;uniform float uBloom,uFlare,uAsp,uSunVis,uSharp;uniform vec2 uSunUV;uniform vec3 uSunCol;
+const FINAL=`varying vec2 vUv;uniform sampler2D tColor,tBloom,tStreak,tDepth;uniform vec2 uPx;uniform float uBloom,uFlare,uAsp,uSunVis,uSharp;uniform vec2 uSunUV;uniform vec3 uSunCol;uniform vec4 uGrade;
 #include <common>
 void main(){vec3 c=texture2D(tColor,vUv).rgb;vec3 a=texture2D(tColor,vUv+vec2(uPx.x,0.)).rgb,b=texture2D(tColor,vUv-vec2(uPx.x,0.)).rgb,e=texture2D(tColor,vUv+vec2(0.,uPx.y)).rgb,f=texture2D(tColor,vUv-vec2(0.,uPx.y)).rgb;
  vec3 lo=min(c,min(min(a,b),min(e,f))),hi=max(c,max(max(a,b),max(e,f)));c=clamp(c+(c*4.-a-b-e-f)*uSharp,lo,hi); // crisp without halos
  if(uBloom>.5)c+=texture2D(tBloom,vUv).rgb*.10;
  if(uFlare>.5){c+=texture2D(tStreak,vUv).rgb*vec3(.35,.6,1.)*.16;if(uSunVis>.01){float open=0.;for(int i=0;i<8;i++){float t=float(i)*.785;open+=step(.99999,texture2D(tDepth,uSunUV+vec2(cos(t)/uAsp,sin(t))*.008).r);}open*=uSunVis/8.;vec2 p=(vUv-uSunUV)*vec2(uAsp,1.);vec3 g=vec3(.35,.6,1.)*exp(-abs(p.y)*190.)*exp(-abs(p.x)*1.7)*.7;vec2 ax=.5-uSunUV;for(int i=1;i<6;i++){float k=float(i)*.42;vec2 q=(vUv-uSunUV-ax*k*2.)*vec2(uAsp*.62,1.);float r=.018+.02*fract(float(i)*2.37),dd=length(q);g+=(smoothstep(r,r*.7,dd)*.05+smoothstep(.004,.0,abs(dd-r))*.05)*(.5+.5*cos(vec3(0.,2.1,4.2)+float(i)*1.7));}g+=vec3(1.,.8,.55)*exp(-length(p)*5.5)*.22;c+=g*uSunCol*open*.55;}}
- vec2 q=vUv-.5;c*=1.-dot(q,q)*.22;gl_FragColor=vec4(c,1.);
+ vec2 q=vUv-.5;c*=1.-dot(q,q)*.30;c*=uGrade.x;{float l_=dot(c,vec3(.2126,.7152,.0722));c=max(vec3(0.),mix(vec3(l_),c,uGrade.y));}gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
+ {vec3 g_=gl_FragColor.rgb;g_=mix(g_,g_*g_*(3.-2.*g_),uGrade.z);float l_=dot(g_,vec3(.2126,.7152,.0722));g_+=uGrade.w*(vec3(-.010,-.002,.022)*(1.-smoothstep(0.,.42,l_))+vec3(.030,.008,-.026)*smoothstep(.35,.8,l_)*(1.-smoothstep(.0,.25,g_.b-g_.r)));gl_FragColor.rgb=g_;}
  gl_FragColor.rgb+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.;}`;
 const VELV=`#include <common>
 #include <skinning_pars_vertex>
@@ -222,7 +223,7 @@ export async function makeFX({renderer,scene,camera,sun,isWater,hide,movers,lamp
  const rt=(w,h,o={})=>new THREE.WebGLRenderTarget(Math.max(1,w|0),Math.max(1,h|0),{type:THREE.HalfFloatType,depthBuffer:false,...o});
  // three domes: two being cross-faded, one being painted
  const DW=coarse?1024:2048,DH=DW/4,domes=[0,1,2].map(()=>rt(DW,DH,{wrapS:THREE.RepeatWrapping}));const slices=48;let col=0,first=true,domeT=0,A0=0,B0=1,W0=2;
- const skyM=pass(SKYF,{uSun:{value:v3(0,1,0)},uNight:{value:0},uT:{value:0},uCover:{value:.43},tNoise:U.tNoise});
+ const skyM=pass(SKYF,{uSun:{value:v3(0,1,0)},uNight:{value:0},uT:{value:0},uCover:{value:.36},tNoise:U.tNoise});
  const show=()=>{U.tDome.value=domes[A0].texture;U.tDome2.value=domes[B0].texture;U.uFade.value=0;col=0};show();
  const sync=()=>{skyM.uniforms.uT.value=domeT;skyM.uniforms.uSun.value.copy(U.trueSun);skyM.uniforms.uNight.value=U.uNight.value};
  function redraw(){sync();for(const d of domes){d.scissorTest=false;run(skyM,d)}show()}
@@ -239,7 +240,7 @@ export async function makeFX({renderer,scene,camera,sun,isWater,hide,movers,lamp
  const aoM=pass(AO,{...cu,uPx:{value:v2()}}),volM=pass(VOL,{...cu,tShadow:none(),uSM:{value:sun.shadow.matrix},uShafts:one(),uFog:one(),uLamp:lampU}),ssrM=pass(SSR,{...cu,uRm:U.uRm,uRr:U.uRr}),
   compM=pass(COMP,{...cu,tAO:none(),tVol:none(),tSSR:none(),tVel:none(),uAO:one(),uVol:one(),uSSR:one(),uBlur:one(),uAir:one(),uHalf:{value:v2()}}),
   downM=pass(DOWN,{tA:none(),uT:{value:v2()},uFirst:{value:0}}),upM=pass(UPS,{tA:none(),tB:none(),uT:{value:v2()},uK:{value:.9}}),stM=pass(STREAK,{tA:none(),uS:{value:0},uFirst:{value:0}}),
-  finM=pass(FINAL,{tColor:none(),tBloom:none(),tStreak:none(),tDepth:cu.tDepth,uPx:{value:v2()},uBloom:one(),uFlare:one(),uAsp:one(),uSunVis:{value:0},uSunUV:{value:v2()},uSunCol:U.uSunCol,uSharp:{value:.11}},{toneMapped:true});
+  finM=pass(FINAL,{tColor:none(),tBloom:none(),tStreak:none(),tDepth:cu.tDepth,uPx:{value:v2()},uBloom:one(),uFlare:one(),uAsp:one(),uSunVis:{value:0},uSunUV:{value:v2()},uSunCol:U.uSunCol,uSharp:{value:.11},uGrade:U.uGrade},{toneMapped:true});
  const velM=new THREE.ShaderMaterial({vertexShader:VELV,fragmentShader:VELF,side:THREE.DoubleSide,uniforms:{uDelta:{value:new THREE.Matrix4()},uPVP:{value:new THREE.Matrix4()},tDepth:cu.tDepth,uVRes:{value:v2()},uScale:one()}});
  function resize(){renderer.getDrawingBufferSize(size);const w=size.x,h=size.y;for(const t of[main,half,vol,ssr,vel,comp,prev,...mips,...ups,...sk])t?.dispose();
   main=rt(w,h,{depthBuffer:true,samples:coarse?2:4});main.depthTexture=new THREE.DepthTexture(w,h,THREE.UnsignedIntType);half=rt(w/2,h/2);vol=rt(w/4,h/4);ssr=rt(w/2,h/2);vel=rt(w/2,h/2,{depthBuffer:true});comp=rt(w,h);prev=rt(w,h);mips=[];ups=[];for(let i=1;i<=6;i++){mips.push(rt(w>>i,h>>i));if(i<6)ups.push(rt(w>>i,h>>i))}sk=[rt(w/16,h/4),rt(w/16,h/4)];

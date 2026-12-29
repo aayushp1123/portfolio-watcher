@@ -3,8 +3,8 @@ const DEADZONE = .14, LOOK_CURVE = 1.6, TRIGGER_ON = .5, TRIGGER_REARM = .3, AIM
 const NAV_DELAY = .38, NAV_REPEAT = .13; // seconds
 const BTN = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const GAMEPLAY = [['X', 'jump'], ['Y', 'use'], ['B', 'roll'], ['LB', 'weapon'], ['RB', 'reload'], ['LS', 'crouch'], ['RS', 'recenter'],
-  ['UP', 'weather'], ['DOWN', 'walk'], ['RIGHT', 'time'], ['LEFT', 'camera']];
-const LABELS = { use: ['Y', 'E'], jump: ['X', 'Space'], roll: ['B', 'Q'], weapon: ['LB', 'X'], reload: ['RB', 'R'], attack: ['RT', 'F'], crouch: ['LS', 'C'] };
+  ['UP', 'cheer'], ['DOWN', 'walk'], ['RIGHT', 'time'], ['LEFT', 'camera']];
+const LABELS = { use: ['Y', 'E'], cheer: ['Up', 'T'], jump: ['X', 'Space'], roll: ['B', 'Q'], weapon: ['LB', 'X'], reload: ['RB', 'R'], attack: ['RT', 'F'], crouch: ['LS', 'C'] };
 
 const CSS = `
 .pad-veil{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:14px;background:#0006}

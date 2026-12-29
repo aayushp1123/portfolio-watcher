@@ -33,7 +33,9 @@ import {bays,floorsOf,styleOf,KIT,model as kitModel,loadKit,dress,popPane,zeroAt
 import {loadLife,lifeRenderer,plant,treeLOD,dropGroves,planters,shatter,tickShards,makeFlock} from './life.js';
 import {flagMesh} from './flags.js';
 import {makePad,helpHTML} from './pad.js';
-import {buildLandmarks} from './landmarks.js';
+import {buildLandmarks,SPOT} from './landmarks.js';
+import {makeHUD,loadType} from './hud.js';
+import {makeRouter,makeStory} from './missions.js';
 import {loadStreet,real,initStreets,runs,others,cornerArc,furnish,sigs,light,groupOf,dirOf} from './streets.js';
 import {initAction,stain,say,tickSay,stars,hurt,tickHealth,laneOf,drive,vsVehicle,makePolice} from './action.js';
 import {loadVehicles,vehicle,parkingLot,tickBeams,SIZE} from './vehicles.js';
@@ -64,8 +66,8 @@ function sunlight(force){
  const az=90+(hour-6)/13.5*180,p=new THREE.Vector3().setFromSphericalCoords(1,(90-up)*Math.PI/180,(180-az)*Math.PI/180);
  const photo=up>12;sky.visible=!photo;scene.background=photo?A.sky:null;scene.backgroundIntensity=.45+.55*day;if(FX.clouds){sky.visible=false;scene.background=null}
  const u=sky.material.uniforms;u.sunPosition.value.copy(p);u.turbidity.value=4+gold*4;u.rayleigh.value=1.1+gold*1.6;u.mieCoefficient.value=.005;u.mieDirectionalG.value=.82;
- sun.userData.dir=up>2?p:new THREE.Vector3(.35,.8,.4).normalize();sun.intensity=up>2?1+2.4*day:.7;sun.color.copy(up>2?mix('#ff9d57','#fff6e8',1-gold):C('#8fa8ff'));
- hemi.intensity=1.7-.8*day;hemi.color.copy(mix('#7d93d6','#bcd4ff',day));
+ sun.userData.dir=up>2?p:new THREE.Vector3(.35,.8,.4).normalize();sun.intensity=up>2?1+4.0*day:.7;sun.color.copy(up>2?mix('#ff9450','#fff0d6',1-gold):C('#8fa8ff'));
+ hemi.intensity=1.7-1.4*day;hemi.color.copy(mix('#7d93d6','#bcd4ff',day));
  sun.intensity*=1-.8*U.uRain.value;hemi.intensity*=1-.25*U.uRain.value;U.trueSun.copy(p);U.uSun.value.copy(sun.userData.dir);U.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity);U.uNight.value=night;roomNight.value=night;roomNight.value=night;scene.fog.near=FX.air?5e4:140;scene.fog.far=FX.air?1e5:900;placesNight(night);flavorNight(night);if(signs)signs.mat.emissiveIntensity=.1+night*1.4;if(force)fx?.redraw();
  scene.fog.color.copy(mix('#121828',gold>.5&&day>.5?'#d9b79a':'#b4c6da',day));renderer.toneMappingExposure=.62+.4*(1-day);
  if(force||Math.abs(hour-envAt)>.35){envAt=hour;const top=mix('#0b1026','#6f9fd8',day),mid=mix('#1b2138','#d7e2ec',day),low=mix('#15161c','#7a7368',day),g=envDome.geometry,q=g.attributes.position,col=g.attributes.color;
@@ -292,7 +294,7 @@ function critters(dt){
  for(const c of birds){if(!c.fly&&Math.hypot(c.x-P.x,c.z-P.z)<(P.speed>2?7:3)){c.fly=1;c.a=Math.atan2(c.z-P.z,c.x-P.x)+R()-.5}
   c.t+=dt;if(c.fly){c.x+=Math.cos(c.a)*6*dt;c.z+=Math.sin(c.a)*6*dt;c.y+=3*dt}c.g.position.set(c.x,c.y,c.z);c.g.rotation.y=-c.a;c.g.rotation.z=!c.fly&&Math.sin(c.t*5)>.7?-.5:0;c.g.userData.w.forEach((w,i)=>w.rotation.x=c.fly?Math.sin(c.t*25)*(i?-1:1):0)}}
 /* ---------- player ---------- */
-const P={x:0,z:0,y:0,vy:0,a:0,speed:0,state:'idle',car:null,weapon:0,ammo:12,act:0,actName:null,heat:0,hp:100,roll:-1,land:0,crouch:false,walk:false,busy:null};
+const P={x:0,z:0,y:0,vy:0,a:0,speed:0,state:'idle',car:null,weapon:0,ammo:12,act:0,actName:null,heat:0,hp:100,armor:50,cash:250,roll:-1,land:0,crouch:false,walk:false,busy:null};
 let fx,parts,stones,bigMap,flock,pad,hero,grassTick,fauna,openLand=()=>false;const WEAPONS=[null,'pistol','knife','shotgun','rifle','sniper','lmg'],NEXT=[1,3,0,4,5,6,2],GUN={1:{mag:12,gap:.28,n:1,s:0,k:.5},3:{mag:6,gap:.85,n:7,s:.055,k:1.6,big:1},4:{mag:30,gap:.11,n:1,s:.012,k:.35},5:{mag:5,gap:1.25,n:1,s:.001,k:1.9,big:1},6:{mag:100,gap:.085,n:1,s:.022,k:.4}},isGun=w=>!!GUN[w];
 function seen(x,z){const c=chunks.get(key(Math.floor(x/CH),Math.floor(z/CH)));if(!c)return true;const t=c.tiles[(x>=(c.x+.5)*CH?1:0)+(z>=(c.z+.5)*CH?2:0)];return t.see.seen}
 const cam={side:0,yaw:-Math.PI/2,pitch:.08,dist:5,cur:5};
@@ -311,15 +313,25 @@ function carPush(o){for(const c of allCars()){if(c===P.car||o.y>1.1||(c.up||null
  if(ox>0&&oz>0){if(oz<ox){const k=oz*Math.sign(s||1);o.x+=-v*k;o.z+=u*k}else{const k=ox*Math.sign(f||1);o.x+=u*k;o.z+=v*k}}}}
 function nearestUse(){/* walled-up doors do not open */
  if(P.car)return{kind:'exit',label:'E — get out'};
- let best=null,bd=3.2;for(const c of allCars()){const d=Math.max(0,Math.hypot(c.x-P.x,c.z-P.z)-Math.max(0,c.half-2.4));if(c.kind!=='bus'&&c.kind!=='garbage'&&d<bd){bd=d;best={kind:'car',c,label:'E — open door and get in'}}}
- for(const d of doors){if(d.shut)continue;const q=Math.hypot(d.x-P.x,d.z-P.z);if(q<1.9&&q<bd){bd=q;best={kind:'door',d,label:d.locked?'Locked: nobody home':d.want?'E — close door':'E — open door'}}}
- if(!P.car&&!P.busy){const q=server();if(q&&(!best||q.d<bd))best={kind:'order',q,label:'E — order'}}
+ let best=null,bd=3.2;for(const c of allCars()){const d=Math.max(0,Math.hypot(c.x-P.x,c.z-P.z)-Math.max(0,c.half-2.4));if(c.kind!=='bus'&&c.kind!=='garbage'&&d<bd){bd=d;best={kind:'car',c,label:'E — Get in vehicle'}}}
+ for(const d of doors){if(d.shut)continue;const q=Math.hypot(d.x-P.x,d.z-P.z);if(q<1.9&&q<bd){bd=q;best={kind:'door',d,label:d.locked?'Locked: nobody home':d.want?'E — Close door':'E — Open door'}}}
+ if(!P.car&&!P.busy){const q=server();if(q&&(!best||q.d<bd))best={kind:'order',q,label:'E — Order'}}
  return best}
 const FOOD=['roast pork sandwich','cheesesteak wit','soft pretzel','hot coffee','cherry wooder ice','breakfast scrapple','sticky bun','hoagie'];
 /* whoever is working the counter in front of you */
 function server(){let b=null;for(const n of npcs)if(n.work==='vendor'&&!n.dead&&!n.down&&!(n.fear>0)){const d=Math.hypot(n.x-P.x,n.z-P.z);if(d<3.4&&(!b||d<b.d))b={d,n,food:true}}if(!b)for(const r of rooms.values()){if(!r.keeper||!r.people?.length||r.u.home)continue;const p=r.people[0],q=p.h.root.position,d=Math.hypot(q.x-P.x,q.z-P.z);if(d<3&&(!b||d<b.d))b={d,p,food:/food|bar|coffee|bakery|market|cafe|deli|pizza/.test(r.u.kind),n:p.who||=({h:p.h,x:q.x,z:q.z,work:'vendor'})}}return b}
-function order({q}){const n=q.n;n.hush=0;n.look=[P.x,P.z,4];P.a=Math.atan2(n.z-P.z,n.x-P.x);P.busy={t:3.2,T:3.2,state:'idle',talk:n,then(){if(q.food){P.hp=Math.min(100,P.hp+25);toast('You got a '+FOOD[R()*FOOD.length|0])}else toast('Bought something small')}};say(n,'hey');setTimeout(()=>{n.hush=0;say(n,'order')},1700);if(q.p)q.p.gest=n}
-let toastT;function toast(t){const e=$('hint');e.textContent=t;e.hidden=false;P.toast=t;clearTimeout(toastT);toastT=setTimeout(()=>P.toast=null,2600)}
+function order({q}){const n=q.n;n.hush=0;n.look=[P.x,P.z,4];P.a=Math.atan2(n.z-P.z,n.x-P.x);P.busy={t:3.2,T:3.2,state:'idle',talk:n,then(){if(q.food){P.hp=Math.min(100,P.hp+25);P.ate=TIME.value;P.cash-=9;toast('You got a '+FOOD[R()*FOOD.length|0])}else{P.cash-=4;toast('Bought something small')}}};say(n,'hey');setTimeout(()=>{n.hush=0;say(n,'order')},1700);if(q.p)q.p.gest=n}
+let toastT;function toast(t){P.toast=t;clearTimeout(toastT);toastT=setTimeout(()=>P.toast=null,2600)}
+/* ---------- what is written over the picture ---------- */
+let hud,story;const askAt=new THREE.Vector3();
+function hudFrame(dt){if(!playing){hud.ask(null);return}
+ story?.frame(dt);const st=stars(P),c=P.car;hud.frame(dt,{stars:st,cash:P.cash,weapon:c?0:P.weapon,ammo:isGun(P.weapon)?`${P.ammo}-${GUN[P.weapon].mag}`:'',hp:P.hp,armor:P.armor,special:c?100-Math.min(100,(c.hurt||0)*12):null,yaw:cam.yaw});
+ if(bigMap){bigMap.way=story?.way;bigMap.red=st>0;if(frame%8===0){const d=[];if(story?.at)d.push({x:story.at[0],z:story.at[1],s:'tri',c:'#5fe04a'});if(st)for(const n of npcs)if(n.cop&&Math.hypot(n.x-P.x,n.z-P.z)<260)d.push({x:n.x,z:n.z,s:'star'});bigMap.dots=d}}
+ if(frame%30===0){const q=near(P.x,P.z),h=hoodAt(P.x,P.z).name;$('where').textContent='';if(!c||frame%240===0)hud.place(h,(q&&MAP.names[q.s.r.n]||'Philadelphia')+', PA')}
+ if(P.toast){hud.ask(P.toast,'');return}
+ if(story?.step?.hint&&(!story.at||Math.hypot(story.at[0]-P.x,story.at[1]-P.z)<(story.step.r||6))&&!P.busy){hud.ask(story.step.hint[0],pad.label(story.step.hint[1]));return}
+ const u=!P.busy&&nearestUse();if(!u||u.kind==='exit'){hud.ask(null);return}
+ const o=u.c||u.d||u.q?.n;askAt.set(o.x,(u.d?1.15:u.c?1.25:1.7)+gh(o),o.z).project(camera);const seen=askAt.z<1&&Math.abs(askAt.x)<1.1;hud.ask(u.label.replace(/^E — /,''),u.d?.locked?'':pad.label('use'),seen?{x:(askAt.x*.5+.5)*innerWidth,y:(-askAt.y*.5+.5)*innerHeight+26}:null)}
 function use(){if(P.busy||P.roll>=0)return;const u=nearestUse();if(!u)return;
  if(u.kind==='order')return order(u);
  if(u.kind==='door'){const d=u.d;P.a=Math.atan2(knobPos(d,P.x,P.z,dv).z-P.z,dv.x-P.x);P.busy={t:d.locked?.95:1.25,T:d.locked?.95:1.25,state:'idle',door:d};return}
@@ -334,6 +346,7 @@ const hv=new THREE.Vector3(),gv=new THREE.Vector3(),gd=new THREE.Vector3(),FORE=
 function heroPose(h){const b=P.busy;if(magM)magM.visible=false;if(P.fall){if(P.fall.kind!=='flat')stumble(h,P.fall.t/.5);if(h.held)grip(h,'R',1);return}
  if(b?.door){const u=1-b.t/b.T,w=u<.3?u/.3:u<.86?1:Math.max(0,1-(u-.86)/.14);knobPos(b.door,P.x,P.z,hv);hv.y+=gh(P);b.miss=reach(h,'R',hv,w*w*(3-2*w));twist(h,'R',(b.door.turn||0)*.9);return}
  if(b?.car&&!b.out){const c=b.car,u=1-b.t/(b.T||.9),w=u<.35?u/.35:u<.7?1:Math.max(0,1-(u-.7)/.3);hv.set(c.x+Math.sin(c.a)*(c.wide+.02)-Math.cos(c.a)*.28,.93+(c.lift||0),c.z-Math.cos(c.a)*(c.wide+.02)-Math.sin(c.a)*.28);b.miss=reach(h,'R',hv,w);return}
+ if(b?.cheer){const u=1-b.t/b.T,w=Math.min(1,u*5,(1-u)*6),k=w*w*(3-2*w);h.root.updateMatrixWorld(true);const{f,r}=bodyFrame(h),hd=h.bone('Head').getWorldPosition(new THREE.Vector3()),pump=Math.sin(b.t*9)*.035;for(const[s,m]of[['R',1],['L',-1]]){hv.copy(hd).addScaledVector(r,m*.27).addScaledVector(f,-.03);hv.y+=.40+pump*m;reach(h,s,hv,k);grip(h,s,k)}return}
  if(b?.talk){const u=1-b.t/b.T;gesture(h,u<.5?'point':'chest',(u*2)%1,b.T-b.t);return}
  if(P.car||P.roll>=0||!h.held)return;if(!isGun(P.weapon)){grip(h,'R',1.05);return}gunPose(h,{k:WEAPONS[P.weapon],long:P.weapon!==1,act:P.act>0?P.actName:null,moving:P.speed>5&&!(P.act>0)&&!P.aiming,aim:P.aiming,pitch:P.aiming?-Math.tan(clamp(cam.pitch-.08,-.9,.9)):0,kick:P.kick||0,t:P.act,own:true,shell:P.weapon===3})}
 /* both hands on the gun, barrel where it is aimed, fingers closed round the grip: the same for you and for the police */
@@ -348,7 +361,7 @@ function gunPose(h,{k,long,act,moving,aim,pitch,kick,t,own,shell}){h.root.update
  reach(h,'L',hv,moving?.0:1);grip(h,'R',1,true);if(!moving)grip(h,'L',.8)}
 const copPose=h=>gunPose(h,{k:'pistol',long:false,act:null,moving:false,aim:true,pitch:0,kick:0,t:0});
 const K={},stick={x:0,y:0};let playing=false,mouseAim=false;
-const PADKEY={jump:'Space',use:'KeyE',roll:'KeyQ',weapon:'KeyX',reload:'KeyR',attack:'KeyF',crouch:'KeyC',walk:'KeyZ',time:'KeyN',weather:'KeyB'};
+const PADKEY={jump:'Space',use:'KeyE',roll:'KeyQ',weapon:'KeyX',reload:'KeyR',attack:'KeyF',crouch:'KeyC',walk:'KeyZ',time:'KeyN',weather:'KeyB',cheer:'KeyT'};
 const honk=on=>{if(on&&!sound.honk)scare(14);sound.horn(on)};
 function padFrame(dt){if(!pad)return;if(intro&&!intro.over){if(pad.startA())intro.skip();return}pad.poll(dt);honk(!!P.car&&(pad.horn||!!K.KeyH)&&playing);if(!playing){if(!$('play').disabled&&!$('start').hidden&&pad.startA())$('play').click();return}
  if(pad.on&&!pad.menu){if(pad.last==='pad'){stick.x=pad.lx;stick.y=pad.ly}else if(!coarse)stick.x=stick.y=0;
@@ -358,6 +371,7 @@ function padPress(n){if(n==='recenter'){cam.yaw=P.a;cam.pitch=.12;return}if(n===
 function press(code){if(!playing)return;if(bigMap?.open&&code!=='KeyM')return;
  if(code==='KeyE')use();
  if(code==='KeyG'){const lite=FX.ao;for(const k of['ao','shafts','fog','planar','ssr','blur','displace'])fx.set(k,!lite)}
+ if(code==='KeyT'&&!P.car&&!P.busy&&P.roll<0&&!P.y&&!P.fall){P.busy={t:3.4,T:3.4,state:'idle',cheer:true};P.cheered=TIME.value;const n=npcs.filter(n=>!n.dead&&!n.down&&!n.cop&&Math.hypot(n.x-P.x,n.z-P.z)<14)[0];if(n)setTimeout(()=>{n.hush=0;say(n,'fan')},900)}
  if(code==='KeyB')raining=raining?0:1;
  if(code==='KeyO')pad.openOptions();
  if(code==='KeyM')bigMap.toggle();
@@ -386,13 +400,16 @@ const options=()=>[{key:'rain',label:'Rain',on:!!raining},{key:'day',label:'Sund
 function setOption(k){if(k==='day'){week.day=week.day?0:1;return}if(k==='rain'){raining=raining?0:1;return}fx.set(k,!FX[k]);if(k==='clouds'||k==='air')sunlight(true)}
 const PLACES=[['Art Museum steps',0,0],['City Hall',-75.1650,39.9518],['Old City',-75.1470,39.9500],['South Philly',-75.1665,39.9335],['Kensington',-75.1246,39.9912],['West Philly',-75.2240,39.9610],['Manayunk',-75.2240,40.0262],['Zoo',-75.1955,39.9714],['Chinatown',-75.1567,39.9529,-75.1566,39.9535],['Love Park',-75.1660,39.9546,-75.1654,39.9541],['Schuylkill Tech',-75.1893,39.9560],['Quaker City College',-75.1935,39.9515],['Philly U',-75.1553,39.9812],['Mantua',-75.1930,39.9650],['Italian Market',-75.1580,39.9385],['Fishtown',-75.1300,39.9720],['Chestnut Hill',-75.2070,40.0760],['Stadium District',-75.1690,39.9048,-75.1665,39.9061]];
 const ll=(lon,lat)=>[(lon-MAP.lon)*MAP.kx,(MAP.lat-lat)*MAP.ky];
+/* a place to stand by the street that is not inside a building: try both sidewalks, nearer the curb, then along the block */
+function openSpot(q,a){const w=WID[q.s.r.c]/2,taken=(x,z)=>{const i=Math.floor(x/CH),j=Math.floor(z/CH);for(let m=-1;m<=1;m++)for(let n=-1;n<=1;n++)for(const B of blds.get(key(i+m,j+n))||[])if(Math.abs(B.cx-x)<130&&Math.abs(B.cz-z)<130&&inPts(x,z,B.pts))return true;return false};
+ const clear=(x,z)=>!taken(x,z)&&!taken(x+.5,z)&&!taken(x-.5,z)&&!taken(x,z+.5)&&!taken(x,z-.5);for(const s of[0,4,-4,9,-9,16,-16])for(const o of[w+1.3,-w-1.3,w+.5,-w-.5,w-.4,0]){const x=q.x-Math.sin(a)*o+Math.cos(a)*s,z=q.z+Math.cos(a)*o+Math.sin(a)*s;if(clear(x,z))return[x,z]}return[q.x,q.z]}
 async function travelTo(x,z){const l=PLACES.length;PLACES.push(['Marked spot',0,0]);const q=near(x,z,8);if(!q){PLACES.pop();return false}const inv=[MAP.lon+x/MAP.kx,MAP.lat-z/MAP.ky];PLACES[l]=['your marked spot',inv[0],inv[1]];await travel(l);PLACES.pop();return true}
 async function travel(i){const steps=i===0,[x,z]=steps?[LM.start.x,LM.start.z]:ll(PLACES[i][1],PLACES[i][2]),q=near(x,z,6);if(!q)return;
  const a=Math.atan2(q.s.d-q.s.b,q.s.c-q.s.a),o=WID[q.s.r.c]/2+1.3;
  playing=false;$('where').textContent='Loading '+PLACES[i][0]+'…';
- P.x=q.x-Math.sin(a)*o;P.z=q.z+Math.cos(a)*o;P.a=a;cam.yaw=a;if(PLACES[i][0]==='Zoo'){P.x=x;P.z=z-22;P.a=cam.yaw=Math.PI/2}if(PLACES[i][3]){const[u,v]=ll(PLACES[i][3],PLACES[i][4]);P.a=cam.yaw=Math.atan2(v-P.z,u-P.x)}if(steps){P.x=x;P.z=z;P.a=cam.yaw=LM.start.a}if(P.car){traffic.push(P.car);P.car=null}
+ {const f=openSpot(q,a);P.x=f[0];P.z=f[1]}P.a=a;cam.yaw=a;if(PLACES[i][0]==='Zoo'){P.x=x;P.z=z-22;P.a=cam.yaw=Math.PI/2}if(PLACES[i][3]){const[u,v]=ll(PLACES[i][3],PLACES[i][4]);P.a=cam.yaw=Math.atan2(v-P.z,u-P.x)}if(steps){P.x=x;P.z=z;P.a=cam.yaw=LM.start.a}if(P.car){traffic.push(P.car);P.car=null}
  for(const n of npcs)releaseHuman(n.h);npcs.length=0;for(const c of traffic)dropCar(c);traffic.length=0;P.last=null;
- await Promise.all(wantTiles(P.x,P.z).map(t=>t.p));
+ await Promise.all(wantTiles(P.x,P.z).map(t=>t.p));if(!steps&&PLACES[i][0]!=='Zoo'){const f=openSpot(q,a);P.x=f[0];P.z=f[1];if(PLACES[i][3]){const[u,v]=ll(PLACES[i][3],PLACES[i][4]);P.a=cam.yaw=Math.atan2(v-P.z,u-P.x)}}
  for(const[k,c]of[...chunks])dropChunk(k,c);job=null;loading=true;while(!work(40))await new Promise(r=>setTimeout(r));loading=false;playing=true;const h=hoodAt(P.x,P.z);for(let i=0;i<4;i++)person(castFor(P.x,P.z))}
 /* ---------- combat ---------- */
 let AC;
@@ -520,16 +537,15 @@ function loop(now){if(loading){last=now;requestAnimationFrame(loop);return}const
  if(frame%12===0)treeLOD(camera.position.x,camera.position.z);
  lap('grass',()=>grassTick(P.x,P.z,now/1000));if(frame%4===1)lap('paving',()=>paveTick(P.x,P.z));
  weather(dt);sound.frame(dt,{rain:U.uRain.value,wet:U.uWet.value,high:clamp(camera.position.y/60,0,1),busy:hoodAt(P.x,P.z).s.busy,car:!!P.car&&playing,v:P.car?.v||0,gas:P.car?Math.max(K.KeyW?1:0,pad?.rt||0):0,skid:!!P.car&&(K.Space||pad?.brake)&&Math.abs(P.car.v)>6,ground:playing&&P.y===0,speed:P.speed,soft:frame%30?P.soft:(P.soft=openLand(P.x,P.z)&&!gh(P)),night});if(!window.__bsh?.dry)fx.render(dt,TIME.value);
- if(frame%8===0&&playing){const q=near(P.x,P.z);$('where').innerHTML=`<b>${q&&MAP.names[q.s.r.n]||'Philadelphia'}</b><br>${hoodAt(P.x,P.z).name}<br>${week.name} ${clock()}`;
-  const hd=hoodAt(P.x,P.z).name;const st=stars(P);$('gait').innerHTML=`<span class="stars">${'★'.repeat(st)}${'☆'.repeat(5-st)}</span><br>`+(P.car?`${Math.abs(P.car.v*2.237)|0} mph`:isGun(P.weapon)?`${['','Pistol','','Shotgun','Rifle','Long rifle','Machine gun'][P.weapon]} ${P.ammo}/${GUN[P.weapon].mag}`:P.weapon===2?'Knife':'Hands free');if(P.toast)$('hint').hidden=false;else{const u=!P.busy&&nearestUse();$('hint').hidden=!u||u.kind==='exit';if(u)$('hint').textContent=u.label.replace(/^E\b/,pad.label('use'))}}
+ if(hud)hudFrame(dt);
  requestAnimationFrame(loop)}
 function inRing(x,z,p){let c=false;for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)if((p[i+1]>z)!==(p[j+1]>z)&&x<(p[j]-p[i])*(z-p[i+1])/(p[j+1]-p[i+1])+p[i])c=!c;return c}
 function inPts(x,z,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++)if((p[i][1]>z)!==(p[j][1]>z)&&x<(p[j][0]-p[i][0])*(z-p[i][1])/(p[j][1]-p[i][1])+p[i][0])c=!c;return c}
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(800,800).rotateX(-Math.PI/2),M.ground);ground.receiveShadow=true;scene.add(ground);
-(async()=>{try{MAP=await(await fetch('map.json')).json();const say=t=>$('play').textContent=t;say('Loading the city…');lifeRenderer(renderer);await Promise.all([loadTrim(),loadHoods(),loadAssets(),loadWorld(),loadVehicles(),loadProps(),loadStreet(),loadCity(),loadPlaces(),loadKit(n=>say(`Building the city… ${Math.round(n/55*100)}%`))]);await loadLife();initWalls(renderer,lit);signs=new Atlas(renderer,4,40,512,96,{lit:true});names=new Atlas(renderer,8,42,256,48);cull=makeCuller(renderer,camera);groundScans(M);M.lot=M.road.clone();M.lot.color.set('#d8d6d2');M.yard=M.grass.clone();M.yard.color.set('#c2bf94');M.slab=M.walk.clone();M.slab.color.set('#b9b4aa');for(const[g,o]of[[M.lot,M.road],[M.yard,M.grass],[M.slab,M.walk]]){g.onBeforeCompile=o.onBeforeCompile;g.userData={key:o.userData.key};g.customProgramCacheKey=o.customProgramCacheKey;}M.ground.polygonOffset=true;M.ground.polygonOffsetFactor=1;M.ground.polygonOffsetUnits=2;wettable(M.lot);wettable(M.slab);wettable(M.road);wettable(M.walk);wettable(M.ground);
+(async()=>{try{MAP=await(await fetch('map.json')).json();const say=t=>$('play').textContent=t;say('Loading the city…');lifeRenderer(renderer);await Promise.all([loadType(),loadTrim(),loadHoods(),loadAssets(),loadWorld(),loadVehicles(),loadProps(),loadStreet(),loadCity(),loadPlaces(),loadKit(n=>say(`Building the city… ${Math.round(n/55*100)}%`))]);await loadLife();initWalls(renderer,lit);signs=new Atlas(renderer,4,40,512,96,{lit:true});names=new Atlas(renderer,8,42,256,48);cull=makeCuller(renderer,camera);groundScans(M);M.lot=M.road.clone();M.lot.color.set('#d8d6d2');M.yard=M.grass.clone();M.yard.color.set('#c2bf94');M.slab=M.walk.clone();M.slab.color.set('#b9b4aa');for(const[g,o]of[[M.lot,M.road],[M.yard,M.grass],[M.slab,M.walk]]){g.onBeforeCompile=o.onBeforeCompile;g.userData={key:o.userData.key};g.customProgramCacheKey=o.customProgramCacheKey;}M.ground.polygonOffset=true;M.ground.polygonOffsetFactor=1;M.ground.polygonOffsetUnits=2;wettable(M.lot);wettable(M.slab);wettable(M.road);wettable(M.walk);wettable(M.ground);
  const tl=new THREE.TextureLoader(),rep=t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t};U.tRipple.value=rep(await tl.loadAsync('m/ripple_nor.png'));const bed=rep(await tl.loadAsync('m/dirt_diff.jpg'));bed.colorSpace=THREE.SRGBColorSpace;
  M.water=waterMaterial(2.6);M.pool=waterMaterial(.5);M.plaza=M.ground.clone();M.plaza.color.set('#efe3cc');M.plaza.onBeforeCompile=M.ground.onBeforeCompile;M.plaza.userData={key:M.ground.userData.key};M.plaza.customProgramCacheKey=M.ground.customProgramCacheKey;for(const w of[M.water,M.pool])w.uniforms.tBed.value=bed;
- makeFacades();roomTower(FAC[0]);roomTower(FAC[1]);loadMap();initStreets({nodes,grid,key,CELL,WID,MAP});await loadAvatars(t=>$('play').textContent=t);hero=makeHuman({name:'Male_Adult_01',keep:true,height:1});hero.pose=heroPose;scene.add(hero.root);await loadLawns();const early=new Set(scene.children);LM=await buildLandmarks({scene,MAP,std,mat,lit,roads,pool:M.pool,plaza:M.plaza});sunlight(true);await initBig(LM.walls,LM.labels);await initPlaces3({scene,lit,labels:LM.labels,walls:LM.walls,pool:M.pool,grass:M.grass});
+ makeFacades();roomTower(FAC[0]);roomTower(FAC[1]);loadMap();initStreets({nodes,grid,key,CELL,WID,MAP});await loadAvatars(t=>$('play').textContent=t);hero=makeHuman({name:'yn1',keep:true,height:1.02});hero.pose=heroPose;scene.add(hero.root);await loadLawns();const early=new Set(scene.children);LM=await buildLandmarks({scene,MAP,std,mat,lit,roads,pool:M.pool,plaza:M.plaza});sunlight(true);await initBig(LM.walls,LM.labels);await initPlaces3({scene,lit,labels:LM.labels,walls:LM.walls,pool:M.pool,grass:M.grass});
  const inHouse=(x,z)=>{const i=Math.floor(x/CH),j=Math.floor(z/CH);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const B of blds.get(key(i+a,j+b))||[])if(Math.abs(B.cx-x)<45&&Math.abs(B.cz-z)<45&&inPts(x,z,B.pts))return true;return false},yardy=(x,z)=>{const s=hoodAt(x,z).s;return paved(s)&&groundFor(s)===M.yard};
  const inGrass=(x,z)=>!onAsphalt(x,z,3)&&!LM.height(x,z)&&(lawnAt(x,z)||yardy(x,z)&&!wet(x,z)||parks.some(o=>x>=o.b[0]&&x<=o.b[2]&&z>=o.b[1]&&z<=o.b[3]&&inRing(x,z,o.r)))&&!inHouse(x,z);const wet=(x,z)=>waters.some(o=>x>=o.b[0]&&x<=o.b[2]&&z>=o.b[1]&&z<=o.b[3]&&inRing(x,z,o.r));
  const boxed=rings=>{const r=rings[0],xs=r.filter((_,i)=>i%2===0),zs=r.filter((_,i)=>i%2);return{r,b:[Math.min(...xs),Math.min(...zs),Math.max(...xs),Math.max(...zs)]}},parks=MAP.park.map(boxed),waters=MAP.water.map(boxed),zoo=ll(-75.1955,39.9714);
@@ -544,8 +560,12 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(800,800).rotateX(-Math.PI/2)
  openLand.zone=(x,z)=>hoodAt(x,z).s.lots;
  await travel(0);
  for(const[id,s,t,mode]of[[1,-2,-2.4,'flex'],[4,-1.5,2.4,'phone']]){const a=LM.start.a,x=LM.start.x+Math.cos(a)*(s+4)-Math.sin(a)*t,z=LM.start.z+Math.sin(a)*(s+4)+Math.cos(a)*t,h=makeHuman({name:id===1?'Female_Adult_01':'Male_Adult_12',keep:true,height:1});h.root.position.set(x,LM.height(x,z),z);h.root.rotation.y=-(a+Math.PI);scene.add(h.root);locals.push({h,mode})}playing=false;
- $('play').disabled=false;$('play').textContent='Play';bigMap=makeMap({MAP,grid,CELL,blds,CH,key,labels:LM.labels,wantTiles,chunks,near,pad:()=>pad,go:(x,z)=>travelTo(x,z),places:()=>PLACES,ll});pad=makePad({onMap:()=>bigMap.toggle(),onPress:padPress,onMenu(k,v){if(k==='travel')travel(v);else setOption(v)},places:PLACES.map(p=>p[0]),options});$('help').innerHTML=helpHTML();$('logo').innerHTML=letteringSVG();window.__bsh={dry:false,crash,floor,trip,looseCount,marketReady,marketAt,server,say,nearestUse,week,tailgate,placesLive,BR,PLACES3,grassTick,roofPeople,heroPose,knobPos,use,KIT,roomJob,rooms,PLACES,options,setOption,chunkMs:[],get frame(){return frame},get map(){return bigMap},get intro(){return intro},cull,hoodAt,sound,work,castFor,hero,flock,pad,press,set hour(h){hour=h;sunlight(true)},travel,get police(){return police},stars,vehicle,special,setWeapon,P,npcs,doors,traffic,blds,chunks,cam,renderer,allCars,FX,U,fx,get chunksN(){return chunks.size},rain(v){raining=v},near,LM};requestAnimationFrame(loop)}
+ $('play').disabled=false;$('play').textContent='Play';hud=makeHUD();story=makeStory({hud,route:makeRouter(nodes,near),P,list:missions(),pay(n){P.cash+=n}});bigMap=makeMap({MAP,grid,CELL,blds,CH,key,labels:LM.labels,wantTiles,chunks,near,pad:()=>pad,go:(x,z)=>travelTo(x,z),places:()=>PLACES,ll});pad=makePad({onMap:()=>bigMap.toggle(),onPress:padPress,onMenu(k,v){if(k==='travel')travel(v);else setOption(v)},places:PLACES.map(p=>p[0]),options});$('help').innerHTML=helpHTML();$('logo').innerHTML=letteringSVG();window.__bsh={dry:false,hud,story,openSpot,crash,floor,trip,looseCount,marketReady,marketAt,server,say,nearestUse,week,tailgate,placesLive,BR,PLACES3,grassTick,roofPeople,heroPose,knobPos,use,KIT,roomJob,rooms,PLACES,options,setOption,chunkMs:[],get frame(){return frame},get map(){return bigMap},get intro(){return intro},cull,hoodAt,sound,work,castFor,hero,flock,pad,press,set hour(h){hour=h;sunlight(true)},travel,get police(){return police},stars,vehicle,special,setWeapon,P,npcs,doors,traffic,blds,chunks,cam,renderer,allCars,FX,U,fx,get chunksN(){return chunks.size},rain(v){raining=v},near,LM};requestAnimationFrame(loop)}
  catch(e){$('play').textContent='Could not load: '+e.message;console.error(e)}})();
+
+const missions=()=>[
+ {end:'Champ of the steps',prize:500,steps:[{say:'Climb up to the champ statue.',at:()=>SPOT.champ,r:7},{say:'Throw your hands up like the champ.',at:()=>SPOT.champ,r:9,hint:['Raise your fists','cheer'],start(){P.cheered=0},until:P=>P.cheered}]},
+ {end:'Best sandwich in the city',prize:300,steps:[{say:'Drive to the steak corner on 9th Street.',at:()=>ll(-75.1592,39.9332),r:26},{say:'Order a cheesesteak. Say it right.',start(){P.ate=0},until:P=>P.ate}]}];
 
 /* opening shots, all filmed live in the city near where you start */
 function openingShots(){const a=LM.start.a,O=[LM.start.x,LM.start.z],w=(s,t,y)=>[O[0]+Math.cos(a)*s-Math.sin(a)*t,y,O[1]+Math.sin(a)*s+Math.cos(a)*t],H=6;

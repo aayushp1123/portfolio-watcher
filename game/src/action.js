@@ -28,7 +28,7 @@ export function say(who,kind,{high=1.95,loud=false}={}){const now=performance.no
 const PV=V();export function tickSay(camera,P,hAt){const now=performance.now();for(const b of pool){const on=b.end>now&&b.who;if(!on){if(!b.e.hidden)b.e.hidden=true;continue}PV.set(b.who.x,(b.who.y||0)+hAt(b.who.x,b.who.z)+b.high,b.who.z);const d=PV.distanceTo(camera.position);PV.project(camera);b.e.hidden=PV.z>1||d>38;if(!b.e.hidden){b.e.style.transform=`translate(-50%,-100%) translate(${((PV.x+1)/2*innerWidth).toFixed(1)}px,${((1-PV.y)/2*innerHeight).toFixed(1)}px) scale(${Math.max(.6,Math.min(1.15,9/d)).toFixed(2)})`;b.e.style.opacity=Math.min(1,(b.end-now)/350)}}}
 /* ---- health and the wanted level ---- */
 export const stars=P=>P.heat<8?0:Math.min(5,1+(P.heat/22|0));
-export function hurt(P,n){if(P.down)return;P.hp=Math.max(0,P.hp-n);P.hurtT=5;veil.style.opacity=.75;setTimeout(()=>veil.style.opacity=0,120);sound.thud(.5);if(P.hp<=0)P.down={why:'KNOCKED OUT',t:4}}
+export function hurt(P,n){if(P.down)return;if(P.armor>0){const k=Math.min(P.armor,n*.7);P.armor-=k;n-=k}P.hp=Math.max(0,P.hp-n);P.hurtT=5;veil.style.opacity=.75;setTimeout(()=>veil.style.opacity=0,120);sound.thud(.5);if(P.hp<=0)P.down={why:'KNOCKED OUT',t:4}}
 export function tickHealth(P,dt){P.hurtT=(P.hurtT||0)-dt;if(P.hurtT<0&&P.hp<100)P.hp=Math.min(100,P.hp+dt*9);hp.hidden=P.hp>=99.5;hp.firstChild.style.width=P.hp+'%';msg.hidden=!P.down;if(P.down)msg.textContent=P.down.why}
 /* ---- traffic: each car keeps a gap, slows for bends and stops for red lights and people ---- */
 export const laneOf=(c,WID)=>c>=3?0:c===2?1.7:c===1?2.35:WID[c]*.25;

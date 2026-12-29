@@ -7,7 +7,7 @@ code=open('dist/app.js').read()+open('meta.json').read()*0
 src=''.join(open(f).read() for f in glob.glob('src/*.js')); drop=[]
 for f in glob.glob('dist/m/*')+glob.glob('dist/k/*'):
     n=os.path.basename(f); s=n.rsplit('.',1)[0]
-    if s in src or re.sub(r'_(diff|nor_gl)$','',s) in src or s.replace('_lo','').replace('_mid','') in src or s.startswith('i_') and s[2:] in src or s.startswith('v_') or s.startswith('g_') or s.startswith('dog_') or s.startswith('ramp_') or s.startswith('rtm_') or s.startswith('winroom'): continue
+    if s in src or re.sub(r'_(diff|nor_gl)$','',s) in src or s.replace('_lo','').replace('_mid','') in src or s.startswith('i_') and s[2:] in src or s.startswith('v_') or s.startswith('g_') or s.startswith('dog_') or s.startswith('ramp_') or s.startswith('rtm_') or s.startswith('winroom') or s.startswith('icon_') or s.startswith('twig') or s.startswith('bark_') or s.startswith('knit'): continue
     drop.append(n); os.remove(f)
 print('unused assets dropped:',drop)
 m=json.load(open('meta.json')); three=sum(v['bytes'] for k,v in m['inputs'].items() if 'node_modules' in k); out=m['outputs']['dist/app.js']; used=sum(v['bytesInOutput'] for k,v in out['inputs'].items() if 'node_modules' in k)

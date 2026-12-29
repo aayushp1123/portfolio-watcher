@@ -8,7 +8,7 @@ import {A,group} from './assets.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 const loader=new GLTFLoader(),texL=new THREE.TextureLoader(),load=u=>loader.loadAsync(u);
 const tex=(u,srgb)=>{const t=texL.load(u);t.flipY=false;if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t};
-const FIRST=['Male_Adult_01','Female_Adult_01','Male_Adult_12','Female_Adult_12','Male_Adult_17','Business_Female_01','Male_Adult_10','Female_Party_02'];
+const FIRST=['yn1','Male_Adult_01','Female_Adult_01','Male_Adult_12','Female_Adult_12','Male_Adult_17','Business_Female_01','Male_Adult_10','Female_Party_02'];
 const LOWER=/^Bip01($|_Pelvis|_[LR]_(Thigh|Calf|Foot|Toe))/;
 const MAP={'DEF-hips':'Pelvis','DEF-spine001':'Spine','DEF-spine002':'Spine1','DEF-spine003':'Spine2','DEF-neck':'Neck','DEF-head':'Head'};
 for(const s of['L','R']){Object.assign(MAP,{['DEF-shoulder'+s]:s+'_Clavicle',['DEF-upper_arm'+s]:s+'_UpperArm',['DEF-forearm'+s]:s+'_Forearm',['DEF-hand'+s]:s+'_Hand',['DEF-thigh'+s]:s+'_Thigh',['DEF-shin'+s]:s+'_Calf',['DEF-foot'+s]:s+'_Foot',['DEF-toe'+s]:s+'_Toe0'});
@@ -47,10 +47,17 @@ const dyed=(m)=>{m.onBeforeCompile=s=>{s.uniforms.uDye=m.userData.dye;s.fragment
  {vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),sat=(mx-mn)/(mx+1e-4);float hue=c.r-c.b;float skin=smoothstep(.10,.22,hue/(mx+1e-4))*step(c.b,c.g)*step(c.g,c.r)*smoothstep(.12,.25,sat);float a=uDye.x,cs=cos(a),sn=sin(a);vec3 k=vec3(.57735);vec3 d=c*cs+cross(k,c)*sn+k*dot(k,c)*(1.-cs);d=mix(vec3(dot(d,vec3(.3,.59,.11))),d,min(uDye.y,1.5))*uDye.z;if(uDye.y>2.){float l=dot(c,vec3(.3,.59,.11));d=vec3(.015,.21,.13)*(.45+l*1.9);}diffuseColor.rgb=mix(max(d,0.),c,skin);}`)};m.customProgramCacheKey=()=>'dye';return m};
 /* how fast the body really travels in a clip: the speed at which a planted foot slides back under it */
 function strideOf(rig,mx,T){const N=60,ft=['L_Foot','R_Foot'].map(n=>rig.getObjectByName('Bip01_'+n)),P=[];for(let i=0;i<=N;i++){mx.setTime(T*i/N*.9999);rig.updateMatrixWorld(true);P.push(ft.map(b=>wp(b)))}const lo=Math.min(...P.flat().map(p=>p.y)),hi=Math.max(...P.flat().map(p=>p.y)),v=[];for(let i=0;i<N;i++)for(const f of[0,1]){const a=P[i][f],b=P[i+1][f];if(a.y<lo+(hi-lo)*.16&&b.y<lo+(hi-lo)*.16)v.push(Math.hypot(b.x-a.x,b.z-a.z)/(T/N))}v.sort((a,b)=>a-b);return v.length?v[v.length>>1]:0}
+/* clothes built piece by piece in Blender: folds are baked, colours are chosen here per piece, and a fine knit shows up close */
+export const FITS={night:['#15151a','#121216','#1b1b20','#e9e8e3','#17171a','#dcd8cc','#4a4e56','#8b9097','#fff','#c9ced4']};const SHEEN=[.86,.84,.92,.9,.7,.55,.78,.38,.9,.35];let KNIT;
+const paint=(u,l)=>l.forEach((c,i)=>u[i].set(c));
+function wearable(base,name){const m=new THREE.MeshStandardMaterial({map:tex(`av/${name}_wear_color.webp`),normalMap:tex(`av/${name}_wear_normal.webp`),roughness:.85});KNIT||=tex('m/knit_nor_gl.webp');const pal=Array.from({length:10},()=>new THREE.Color());paint(pal,FITS.night);m.userData.pal=pal;return stitched(m)}
+const stitched=m=>{m.onBeforeCompile=s=>{s.uniforms.uPal={value:m.userData.pal};s.uniforms.uSh={value:SHEEN};s.uniforms.tKnit={value:KNIT};s.vertexShader='attribute float _part;varying float vPart;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPart=_part;');
+ s.fragmentShader='varying float vPart;uniform vec3 uPal[10];uniform float uSh[10];uniform sampler2D tKnit;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nint ip_=int(vPart+.5);diffuseColor.rgb*=uPal[ip_];').replace('#include <roughnessmap_fragment>','float roughnessFactor=uSh[ip_];').replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ {float near_=smoothstep(4.,1.2,length(vViewPosition));if(near_>0.&&ip_!=5&&ip_!=7&&ip_!=9){vec3 k_=texture2D(tKnit,vMapUv*110.).xyz*2.-1.;normal=normalize(normal+(tbn*vec3(k_.xy,0.))*.30*near_);}}`)};m.customProgramCacheKey=()=>'wear';return m};
 async function loadPerson(name){
  const g=/Female|Medical_F/.test(name)?'f':'m',gl=await load(`av/${name}.glb`),scene=gl.scene;
- scene.traverse(o=>{if(!o.isMesh)return;const[p,part]=o.material.name.split('_');const base={map:tex(`av/${p}_${part}_color.webp`,true),vertexColors:!!o.geometry.attributes.color};
-  o.material=part==='opacity'?new THREE.MeshStandardMaterial({...base,alphaTest:.35,side:THREE.DoubleSide,roughness:.75}):new THREE.MeshStandardMaterial({...base,normalMap:tex(`av/${p}_${part}_normal.webp`),roughness:part==='head'?.46:part==='helmet'?.35:.8});if(part==='head')skin(o.material);if(part==='body'){o.material.userData.dye={value:new THREE.Vector3(0,1,1)};o.userData.dye=true}
+ scene.traverse(o=>{if(!o.isMesh)return;const[p,part]=o.material.name.split('_');if(part==='wear'){o.material=wearable(null,p==='yn'?name:p);o.userData.wear=true;o.frustumCulled=false;o.receiveShadow=true;return}const base={map:tex(`av/${p}_${part}_color.webp`,true),vertexColors:!!o.geometry.attributes.color};
+  o.material=part==='opacity'?new THREE.MeshStandardMaterial({...base,alphaTest:.35,side:THREE.DoubleSide,roughness:.75}):new THREE.MeshStandardMaterial({...base,normalMap:tex(`av/${p}_${part}_normal.webp`),roughness:part==='hair'?.62:part==='head'?.46:part==='helmet'?.35:.8});if(part==='head')skin(o.material);if(part==='body'){o.material.userData.dye={value:new THREE.Vector3(0,1,1)};o.userData.dye=true}
   o.frustumCulled=false;o.receiveShadow=true});
  scene.updateMatrixWorld(true);const get=b=>scene.getObjectByName('Bip01_'+b),fwd=facing(get),height=wp(get('Head')).y-wp(get('L_Toe0')).y,base={name,scene,fwd,scale:1.62/height,g,clips:{},free:[],used:0};
  if(!shared[g]){ // movements are worked out once per body type and shared by everyone with that skeleton
@@ -71,11 +78,11 @@ const ONCE=new Set(['fall','land','roll','shoot','reload','stab','death','reach'
 export function makeHuman(look={}){
  let base=look.name&&byName.get(look.name);if(!base){const l=look.avoid?bases.filter(b=>!look.avoid.includes(b.name)&&!/Police|Construction/.test(b.name)):bases;base=(l.length?l:bases)[Math.random()*(l.length||bases.length)|0]}let h=look.keep?null:base.free.pop();
  if(!h){const model=clone(base.scene),root=new THREE.Group(),turn=new THREE.Group(),lift=new THREE.Group();turn.add(model);lift.add(turn);root.add(lift);
-  const meshes=[];model.traverse(o=>{if(o.isMesh){meshes.push(o);if(o.userData.dye){const d={value:new THREE.Vector3(0,1,1)};o.material=o.material.clone();o.material.userData={dye:d};dyed(o.material);model.userData.dye=d}}});
+  const meshes=[];model.traverse(o=>{if(o.isMesh){meshes.push(o);if(o.userData.wear){const pal=o.material.userData.pal.map(c=>c.clone());o.material=o.material.clone();o.material.userData={pal};stitched(o.material);(model.userData.wear||=[]).push(pal)}if(o.userData.dye){const d={value:new THREE.Vector3(0,1,1)};o.material=o.material.clone();o.material.userData={dye:d};dyed(o.material);model.userData.dye=d}}});
   const bone=n=>model.getObjectByName('Bip01_'+n),mixer=new THREE.AnimationMixer(model);
   h={root,turn,lift,model,mixer,base,bone,meshes,now:{},extras:[],rest:model.scale.clone(),probe:[['L_Toe0',.02],['R_Toe0',.02],['L_Foot',.08],['R_Foot',.08],['Pelvis',.13],['Head',.12],['L_Hand',.04],['R_Hand',.04]].map(([n,r])=>[bone(n),r])}}
  h.model.scale.copy(h.rest).multiplyScalar(base.scale*(look.height||.95+Math.random()*.1));for(const o of h.meshes)o.castShadow=true;h.root.visible=true;h.lift.position.y=0;
- const plain=look.keep||/Police|Construction|Medical|Chef/.test(base.name);if(h.model.userData.dye)h.model.userData.dye.value.set(plain?0:(Math.random()-.5)*5.6,plain?1:.55+Math.random()*.7,plain?1:.72+Math.random()*.5);return h}
+ if(h.model.userData.wear)for(const p of h.model.userData.wear)paint(p,FITS[look.fit]||FITS.night);const plain=look.keep||/^yn/.test(base.name)||/Police|Construction|Medical|Chef/.test(base.name);if(h.model.userData.dye)h.model.userData.dye.value.set(plain?0:(Math.random()-.5)*5.6,plain?1:.55+Math.random()*.7,plain?1:.72+Math.random()*.5);return h}
 export function releaseHuman(h){h.root.removeFromParent();for(const e of h.extras)e.removeFromParent();h.extras.length=0;h.pose=null;h.mixer.stopAllAction();h.now={};if(h.held)hold(h,null);if(h.base.free.length<6)h.base.free.push(h);else{h.mixer.uncacheRoot(h.model);for(const o of h.meshes)if(o.userData.dye)o.material.dispose()}}
 function play(h,layer,name,rate){
  const c=h.base.clips[name]||h.base.clips.idle,cur=h.now[layer];

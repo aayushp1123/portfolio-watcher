@@ -1,6 +1,7 @@
 // Philadelphia landmarks, distant skyline, clouds, stars and minimap.
 import * as THREE from 'three';
 import {model} from './kit.js';
+export const SPOT={};
 export async function buildLandmarks({scene,MAP,std,mat,lit,roads,pool,plaza}){
  const ll=(lon,lat)=>[(lon-MAP.lon)*MAP.kx,(MAP.lat-lat)*MAP.ky];
  const walls=[],labels=[];
@@ -75,7 +76,7 @@ export async function buildLandmarks({scene,MAP,std,mat,lit,roads,pool,plaza}){
  const sp=[];for(let i=0;i<900;i++){const a=Math.random()*6.283,e=.08+Math.random()*1.45;sp.push(Math.cos(a)*Math.cos(e)*2400,Math.sin(e)*2400,Math.sin(a)*Math.cos(e)*2400)}
  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));const stars=new THREE.Points(sg,new THREE.PointsMaterial({size:2,sizeAttenuation:false,transparent:true,depthWrite:false,fog:false}));scene.add(stars);
  /* ---- minimap ---- */
- const mini=document.createElement('canvas');mini.width=mini.height=300;mini.id='mini';mini.style.cssText='position:fixed;left:10px;bottom:10px;width:170px;height:170px;border-radius:12px;box-shadow:0 2px 14px #0008;background:#3c4046;pointer-events:none';document.body.appendChild(mini);
+ const mini=document.createElement('canvas');mini.width=432;mini.height=288;mini.id='mini';mini.style.cssText='position:fixed;left:10px;bottom:10px;width:170px;height:170px;border-radius:12px;box-shadow:0 2px 14px #0008;background:#3c4046;pointer-events:none';document.body.appendChild(mini);
  if(matchMedia('(pointer:coarse)').matches)mini.style.cssText+=';bottom:156px;width:108px;height:108px';
 
  for(const[dx,dz]of[[-55,-70],[55,-66],[-58,72],[52,80]])flags.push([hall.x+dx,9,hall.z+dz,-.35,dx<0?'us':'PHL',3.2]);
@@ -88,7 +89,7 @@ export async function buildLandmarks({scene,MAP,std,mat,lit,roads,pool,plaza}){
   put('gridiron',V.foot,'IRON HAWK FIELD','#14403a','#e8edec',44,24,79.4);put('ballpark',V.ball,'TWO STREET PARK','#23406f','#f4ead2',40,11,103.6);put('arena',V.arena,'PRETZEL CITY ARENA','#2a2d33','#ff9b45',36,21.5,61.9);
   const g=model('gate');g.position.set(V.gate.x,0,V.gate.z);g.rotation.y=-.17;g.scale.setScalar(1.12);scene.add(g);for(const e of[-1,1]){const c=document.createElement('canvas');c.width=1024;c.height=208;const k=c.getContext('2d');k.fillStyle='#123a63';k.fillRect(0,0,1024,208);k.strokeStyle='#e0b23c';k.lineWidth=12;k.strokeRect(10,10,1004,188);k.fillStyle='#f0c94c';k.font='bold 134px "Noto Serif CJK SC","Songti SC","PingFang SC","Microsoft YaHei",serif';k.textAlign='center';k.textBaseline='middle';k.fillText('費城華埠',512,110,900);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.Mesh(new THREE.PlaneGeometry(5.5,1.12),new THREE.MeshStandardMaterial({map:t,roughness:.5}));m.position.set(0,8.2,e*.21);if(e<0)m.rotation.y=Math.PI;g.add(m)}
   const cg=Math.cos(-.17),sg=Math.sin(-.17);for(const x of[-7.6,-4.2,4.2,7.6]){const a=x*1.12;walls.push([[V.gate.x+a*cg-.5,V.gate.z-a*sg],[V.gate.x+a*cg+.5,V.gate.z-a*sg]])}labels.push(['Chinatown Gate',V.gate.x,V.gate.z]);
-  const[sx,sz]=at(-3.2,8.5),c=model('champion');c.position.set(sx,H,sz);c.rotation.y=-ang+Math.PI/2;scene.add(c);const pl=plate('THE LAST STEP',1.25,.31,'#6b5220','#fff1c9',0,.46,1.05,0);c.add(pl);for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]].map((q,i,l)=>[q,l[(i+1)%4]]))walls.push([[sx+a[0],sz+a[1]],[sx+b[0],sz+b[1]]]);labels.push(['The Last Step',sx,sz])};
+  const[sx,sz]=at(-3.2,8.5),c=model('champion');SPOT.champ=[sx,sz];c.position.set(sx,H,sz);c.rotation.y=-ang+Math.PI/2;scene.add(c);const pl=plate('THE LAST STEP',1.25,.31,'#6b5220','#fff1c9',0,.46,1.05,0);c.add(pl);for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]].map((q,i,l)=>[q,l[(i+1)%4]]))walls.push([[sx+a[0],sz+a[1]],[sx+b[0],sz+b[1]]]);labels.push(['The Last Step',sx,sz])};
  const lp=ll(-75.1654,39.9541),gather=[[lp[0]+4,lp[1]+5,5,true],[lp[0]-2,lp[1]+8,6,true],[at(-6,5)[0],at(-6,5)[1],4,true],[at(6,-4)[0],at(6,-4)[1],5,true],[V.gate.x+3,V.gate.z+7,5,true]];
  return{solid,venues,gather,hall,flags,walls,height,labels,start:{x:at(-4,0)[0],z:at(-4,0)[1],a:ang},
   sky(x,z,t,day,photo){clouds.visible=!photo;clouds.position.set(x,-40,z);ct.offset.x=t*.0015;clouds.material.color.setScalar(.12+day*.9);clouds.material.opacity=.45+day*.5;stars.position.set(x,0,z);stars.material.opacity=1-Math.min(1,day*2.2)}}
