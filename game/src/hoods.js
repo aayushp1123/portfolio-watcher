@@ -43,4 +43,5 @@ export const STYLE={
  twins:st({walls:[['red',4],['tan',3],['siding',2],['stucco',1.4]],up:['window'],low:['window'],roof:.35,porch:.4,mural:.01,tree:1.4,litter:.3,lots:0,crowd:[[EVERY,4],[BLACK,1.6],[ASIAN,1.2],[LATIN,1.2]],busy:.75}),
  industrial:st({walls:[['metal',4],['concrete',3],['tan',2]],up:['window'],low:['window'],roof:0,porch:0,mural:.02,tree:.3,litter:1.1,lots:0,crowd:[[WORKERS,3],[EVERY,2]],busy:.6})};
 export const pick=(w,r)=>{let t=0;for(const[,k]of w)t+=k;r*=t;for(const[v,k]of w)if((r-=k)<0)return v;return w[0][0]};
+export const LISTS={BLACK,LATIN,ASIAN};
 export function castFor(x,z,spot){const s=hoodAt(x,z).s,r=Math.random();if(spot==='alley')return ROUGH[Math.random()*ROUGH.length|0];if(r<.035)return COPS[Math.random()*2|0];if(r<.06)return WORKERS[Math.random()*2|0];const l=pick(s.crowd,Math.random());return l[Math.random()*l.length|0]}

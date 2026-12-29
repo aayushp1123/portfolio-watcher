@@ -20,19 +20,10 @@ export async function buildLandmarks({scene,MAP,std,mat,lit,roads,pool,plaza}){
  for(let i=0;i<30;i++){const h=H*(1-(i+1)/30);if(h>0)add(st,BOX,i%10===9?stone2:stone,i*RUN/30+RUN/60,h/2,0,RUN/30,h,W*2)}
  for(const s of[-1,1]){add(st,BOX,stone2,-8,H+.4,s*(W+.5),16,.8,1);for(let i=0;i<6;i++)add(st,BOX,stone2,i*3+1.5,H*(1-i/6)/2+.2,s*(W+.5),3,H*(1-i/6)+.4,1);
   for(const x of[-12,-2]){add(st,CYL,bronze,x,H+2.4,s*(W-1.5),.12,4.8,.12);add(st,BALL,lamp,x,H+5,s*(W-1.5),.35,.45,.35)}}
- wall(at(-16,-W),at(-16,W));wall(at(-16,-W-1),at(RUN,-W-1));wall(at(-16,W+1),at(RUN,W+1));
- const height=(x,z)=>{const dx=x-O[0],dz=z-O[1],s=dx*u[0]+dz*u[1],t=dx*v[0]+dz*v[1];return s<-16||s>RUN||Math.abs(t)>W?0:s<0?H:H*(1-s/RUN)};
- /* museum front: columns, entablature and pediment */
- {const tan=std({color:'#d9b97e',roughness:.75}),roof=std({color:'#4f8f86',metalness:.3}),glass=std({color:'#22303a',roughness:.1,metalness:.7});
-  for(const[off,w,top]of[[0,30,0],[-24,13,-2],[24,13,-2]]){const g=group(...at(-15,off),-ang);const n=w>20?8:4;
-   add(g,BOX,tan,-4,H+(11+top)/2,0,3,11+top,w);for(let i=0;i<n;i++){const z=-w/2+1.3+i*(w-2.6)/(n-1);
-    const col=model('column');col.position.set(0,H,z);col.scale.set(1,(10+top)/9,1);g.add(col);
-    if(i<n-1){add(g,BOX,glass,-2.4,H+3.4,z+(w-2.6)/(n-1)/2,.2,5.4,1.7)}}
-   add(g,BOX,tan,-1.6,H+10.6+top,0,6,1.2,w+.6);add(g,BOX,tan,-1.6,H+11.5+top,0,6.6,.4,w+1.4);
-   const tri=new THREE.Shape([new THREE.Vector2(-w/2-.7,0),new THREE.Vector2(w/2+.7,0),new THREE.Vector2(0,w*.16)]);
-   const p=add(g,new THREE.ExtrudeGeometry(tri,{depth:6,bevelEnabled:false}),tan,-4.6,H+11.7+top,0,1,1,1,Math.PI/2);
-   const sl=Math.hypot(w/2+.7,w*.16),an=Math.atan2(w*.16,w/2+.7);for(const s of[-1,1]){const r=add(g,BOX,roof,-1.6,H+11.7+top+w*.08+.25,s*(w/4+.35),6.8,.3,sl+.3);r.rotation.x=s*an}}
-  wall(at(-18.5,-31),at(-18.5,31))}
+ wall(at(-16,-W-1),at(RUN,-W-1));wall(at(-16,W+1),at(RUN,W+1));
+ const height=(x,z)=>{const dx=x-O[0],dz=z-O[1],s=dx*u[0]+dz*u[1],t=dx*v[0]+dz*v[1];if(s<=-15&&s>-89&&Math.abs(t)<50)return H;return s<-16||s>RUN||Math.abs(t)>W?0:s<0?H:H*(1-s/RUN)};
+ /* the court in front of the three temples sits at the top of the steps */
+ {const q=[[-16,-W-1],[-16,-50],[-1,-50],[-1,-86],[-89,-86],[-122,-86],[-122,86],[-89,86],[-1,86],[-1,50],[-16,50],[-16,W+1]];for(let i=0;i+1<q.length;i++)if(i!==1&&i!==9)wall(at(...q[i]),at(...q[i+1]));wall(at(-16,-50),at(-89,-50));wall(at(-16,50),at(-89,50));wall(at(-89,-50),at(-89,-20));wall(at(-89,50),at(-89,20));wall(at(-89,-20),at(-77,-20));wall(at(-89,20),at(-77,20));wall(at(-82,-19),at(-82,19));for(const t of[-22,22]){const n=10;for(let i=0;i<n;i++){const f=k=>at(-41+Math.cos(k*.628)*7.6,t+Math.sin(k*.628)*7.6);wall(f(i),f(i+1))}}}
  labels.push(['Art Museum Steps',...O]);
  /* flags and a monument down the Parkway */
  const flags=[],WORLD=['it','ie','pl','pr','fr','de','gb','gr','ua','cn','vn','jm','ng','in','kr','mx','br','il','se','jp','ca','cu','do','ht','lr','ph','za','es','pt'];
@@ -59,14 +50,8 @@ export async function buildLandmarks({scene,MAP,std,mat,lit,roads,pool,plaza}){
   for(let i=0;i<9;i++){const x=a[0]+(b[0]-a[0])*i/8+nx*off,z=a[1]+(b[1]-a[1])*i/8+nz*off,g=group(x,z,-Math.atan2(b[1]-a[1],b[0]-a[0]));add(g,BOX,mat(cols[i%5]),0,3,0,13,6,9);
    const gs=new THREE.Shape([new THREE.Vector2(-5.1,0),new THREE.Vector2(5.1,0),new THREE.Vector2(0,3.6)]);add(g,new THREE.ExtrudeGeometry(gs,{depth:14,bevelEnabled:false}).translate(0,0,-7),mat('#3a3433'),0,6,0,1,1,1,Math.PI/2);
    for(const s of[-4.6,4.6]){add(g,BOX,outline,0,6,s,13.2,.14,.14);add(g,BOX,outline,0,.3,s,13.2,.14,.14);for(const e of[-6.5,0,6.5])add(g,BOX,outline,e,3,s,.14,6,.14)}}labels.push(['Boathouse Row',...a])}
- /* ---- Ben Franklin Bridge ---- */
- {const a=ll(-75.1420,39.9535),b=ll(-75.1270,39.9525),L=Math.hypot(b[0]-a[0],b[1]-a[1]),g=group(a[0],a[1],-Math.atan2(b[1]-a[1],b[0]-a[0])),blue=std({color:'#5f86a6',metalness:.4}),bulb=glow('#cfe8ff','#66aaff',4);
-  add(g,BOX,blue,L/2,40,0,L,2.5,30);const T=[L*.25,L*.75];for(const t of T){for(const s of[-14,14])add(g,BOX,blue,t,58,s,7,116,5);add(g,BOX,blue,t,112,0,6,5,30);add(g,BOX,stone,t,6,0,16,12,40)}
-  const cable=t=>t<T[0]?41+73*(t/T[0])**2:t>T[1]?41+73*((L-t)/(L-T[1]))**2:48+66*(((t-L/2)/(L/4))**2);
-  for(const s of[-14,14])for(let i=0;i<80;i++){const t0=L*i/80,t1=L*(i+1)/80,y0=cable(t0),y1=cable(t1),c=add(g,BOX,blue,(t0+t1)/2,(y0+y1)/2,s,Math.hypot(t1-t0,y1-y0),.9,.9);c.rotation.z=Math.atan2(y1-y0,t1-t0);if(i%2){add(g,BOX,blue,t0,(y0+41)/2,s,.3,y0-41,.3);add(g,BALL,bulb,t0,y0+.8,s,.6,.6,.6)}}labels.push(['Ben Franklin Bridge',...a])}
  /* ---- campuses ---- */
- for(const[n,lon,lat,c]of[['Quaker City College',-75.1933,39.9522,'#3a2a5c'],['Schuylkill Tech',-75.1893,39.9560,'#0e4a4f'],['Philly U',-75.1553,39.9812,'#5a2740']]){const[x,z]=ll(lon,lat),g=group(x,z);
-  for(const s of[-3,3])add(g,BOX,mat('#8e4a38'),s,2.5,0,1.2,5,1.2);const sg=text(n,7.4,1.3,c,'#fff');sg.position.set(0,5.3,0);g.add(sg);labels.push([n,x,z])}
+ for(const[n,lon,lat,c]of[['Quaker City College',-75.1933,39.9522,'#3a2a5c'],['Schuylkill Tech',-75.1893,39.9560,'#0e4a4f'],['Philly U',-75.1553,39.9812,'#5a2740']]){const[x,z]=ll(lon,lat);labels.push([n,x,z])}
  /* ---- far skyline, slightly inside the real footprints ---- */
  const tall=await(await fetch('skyline.json')).json(),glass=[],tint=['#5d7f9e','#7b95ab','#9a9186','#46607a','#8aa3b5'];
  const cv=document.createElement('canvas');cv.width=64;cv.height=64;{const k=cv.getContext('2d');k.fillStyle='#000';k.fillRect(0,0,64,64);for(let y=4;y<64;y+=12)for(let x=3;x<64;x+=10)if(Math.random()<.55){k.fillStyle=Math.random()<.8?'#ffd58a':'#bfe0ff';k.fillRect(x,y,6,6)}}

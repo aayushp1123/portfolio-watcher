@@ -1,0 +1,8 @@
+// Real lawns, pitches, gardens and cemeteries from open map data: ground colour here, blades grown around the player.
+import * as THREE from 'three';
+const S=100,G=new Map();let L=[];
+export async function loadLawns(){L=(await(await fetch('lawns.json')).json()).map(p=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<p.length;i+=2){a=Math.min(a,p[i]);c=Math.max(c,p[i]);b=Math.min(b,p[i+1]);d=Math.max(d,p[i+1])}return{p,a,b,c,d}});for(const o of L)for(let i=Math.floor(o.a/S);i<=Math.floor(o.c/S);i++)for(let j=Math.floor(o.b/S);j<=Math.floor(o.d/S);j++){const k=i+','+j;(G.get(k)||G.set(k,[]).get(k)).push(o)}}
+const inside=(x,z,p)=>{let c=false;for(let i=0,j=p.length-2;i<p.length;j=i,i+=2)if((p[i+1]>z)!==(p[j+1]>z)&&x<(p[j]-p[i])*(z-p[i+1])/(p[j+1]-p[i+1])+p[i])c=!c;return c};
+export const lawnAt=(x,z)=>(G.get(Math.floor(x/S)+','+Math.floor(z/S))||[]).some(o=>x>=o.a&&x<=o.c&&z>=o.b&&z<=o.d&&inside(x,z,o.p));
+export function lawnMeshes(mat){const cells=new Map();for(const o of L){const k=Math.floor(o.a/2000)+','+Math.floor(o.b/2000);const c=cells.get(k)||cells.set(k,{p:[],u:[]}).get(k),v=[];for(let i=0;i<o.p.length;i+=2)v.push(new THREE.Vector2(o.p[i],o.p[i+1]));const f=THREE.ShapeUtils.isClockWise(v);for(const t of THREE.ShapeUtils.triangulateShape(v,[]))for(const i of f?t:[t[0],t[2],t[1]]){c.p.push(v[i].x,.012,v[i].y);c.u.push(v[i].x/6,v[i].y/6)}}
+ return[...cells.values()].map(c=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(c.p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(c.u,2));g.computeVertexNormals();const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.userData.lawn=true;return m})}

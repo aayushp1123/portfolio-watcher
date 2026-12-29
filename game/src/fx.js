@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 export const coarse=matchMedia('(pointer:coarse)').matches;
 // every effect can be switched on its own
-export const FX={ao:true,shafts:true,fog:true,clouds:true,air:true,planar:!coarse,ssr:!coarse,blur:!coarse,bloom:true,flare:true,rooms:true,particles:true,displace:!coarse,birds:true,occlude:true,near:!coarse,depth:!coarse};
-export const LABEL={ao:'Ambient occlusion',shafts:'Light shafts',fog:'Volumetric fog and lamp glow',clouds:'Volumetric clouds',air:'Atmosphere haze',planar:'River reflections',ssr:'Wet street reflections',blur:'Motion blur (moving things only)',bloom:'HDR bloom',flare:'Lens flare',rooms:'Rooms behind windows',particles:'Particles',displace:'Raised cobblestones',birds:'Bird flocks',occlude:'Skip blocks hidden behind buildings (faster)',near:'Full stonework further away',depth:'Deep surfaces (bricks, roads, stone)'};
+export const FX={ao:true,shafts:true,fog:true,clouds:true,air:true,planar:!coarse,ssr:!coarse,blur:!coarse,bloom:true,flare:true,rooms:true,particles:true,displace:!coarse,birds:true,occlude:true,near:!coarse,depth:!coarse,mirror:true,blood:true};
+export const LABEL={ao:'Ambient occlusion',shafts:'Light shafts',fog:'Volumetric fog and lamp glow',clouds:'Volumetric clouds',air:'Atmosphere haze',planar:'River reflections',ssr:'Wet street reflections',blur:'Motion blur (moving things only)',bloom:'HDR bloom',flare:'Lens flare',rooms:'Rooms behind windows',particles:'Particles',displace:'Raised cobblestones',birds:'Bird flocks',occlude:'Skip blocks hidden behind buildings (faster)',near:'Full stonework further away',depth:'Deep surfaces (bricks, roads, stone)',mirror:'Street reflections in paint and glass',blood:'Blood'};
 const v2=(a=0,b=0)=>new THREE.Vector2(a,b),v3=(a=0,b=0,c=0)=>new THREE.Vector3(a,b,c);
-export const U={uTime:{value:0},uNight:{value:0},uWet:{value:.18},uRain:{value:0},uSun:{value:v3(0,1,0)},uSunCol:{value:new THREE.Color(1,1,1)},uCam:{value:v3()},tPrev:{value:null},uRes:{value:v2(1,1)},tDome:{value:null},tDome2:{value:null},uFade:{value:0},tRipple:{value:null},tNoise:{value:null},uRooms:{value:1},uRm:{value:Array.from({length:4},()=>new THREE.Vector4())},uRr:{value:Array.from({length:4},()=>new THREE.Vector2(1,0))}};
+export const U={uTime:{value:0},uNight:{value:0},uWet:{value:.18},uRain:{value:0},uSun:{value:v3(0,1,0)},uSunCol:{value:new THREE.Color(1,1,1)},uCam:{value:v3()},tPrev:{value:null},uRes:{value:v2(1,1)},tDome:{value:null},tDome2:{value:null},uFade:{value:0},tRipple:{value:null},tNoise:{value:null},uRooms:{value:1},uCube:{value:null},uMir:{value:0},uRm:{value:Array.from({length:4},()=>new THREE.Vector4())},uRr:{value:Array.from({length:4},()=>new THREE.Vector2(1,0))}};
 U.trueSun=v3(0,1,0);
 /* ================= shader library patches: soft shadows, skin, leaves ================= */
 const IGN='float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}\n';
@@ -58,18 +58,19 @@ export function wettable(m){return hook(m,'wet',s=>{for(const k of['uWet','uRain
  vec3 wn=normalize(up+(viewMatrix*vec4(rp.x*.02+rg.x*.3*uRain,0.,rp.y*.02+rg.y*.3*uRain,0.)).xyz);normal=normalize(mix(normal,wn,pud*.96));}`)})}
 /* ================= interior mapping: rooms behind flat glass ================= */
 const ROOM=`float rh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-vec3 room(vec3 p,vec3 d,vec2 id,float night){ // p on the glass; the room is 2.6 wide, 3 high, 3.8 deep behind it
+vec3 room(vec3 p,vec3 d,vec2 id,float night,float px){ id=mod(id,71.)+.5;d+=vec3(lessThan(abs(d),vec3(1e-4)))*1e-4;float fine=1.-smoothstep(.02,.07,px); // p on the glass; the room is 2.6 wide, 3 high, 3.8 deep behind it
  vec3 lo=vec3(-1.3,-1.45,-3.8),hi=vec3(1.3,1.5,0.);vec3 t3=(mix(lo,hi,step(0.,d))-p)/d;float t=min(t3.x,min(t3.y,t3.z));vec3 q=p+d*t;
  float s1=rh(id),s2=rh(id+17.),s3=rh(id+31.);vec3 wall=mix(vec3(.62,.55,.45),mix(vec3(.42,.5,.52),vec3(.6,.42,.36),s2),step(.35,s1)),c;
- if(t==t3.y){c=d.y>0.?vec3(.78,.76,.72):mix(vec3(.3,.19,.11),vec3(.35,.33,.31),step(.6,s3))*(.85+.15*step(.12,fract(q.x*5.)));if(d.y>0.)c+=vec3(1.,.85,.6)*smoothstep(.5,.2,length(q.xz-vec2(0.,-1.9)))*2.*night;}
- else{c=wall;if(t==t3.z){vec2 f=abs(q.xy-vec2(s2-.5,.25))-vec2(.45,.32);if(max(f.x,f.y)<0.)c=max(f.x,f.y)>-.05?vec3(.12,.08,.05):mix(vec3(.25,.35,.45),vec3(.7,.5,.3),rh(id+floor(q.xy*9.)));vec2 dr=abs(q.xy-vec2((s3-.5)*1.8,-.45))-vec2(.42,1.);if(s1>.6&&max(dr.x,dr.y)<0.)c=vec3(.28,.2,.14);}}
+ if(t3.y<=t3.x&&t3.y<=t3.z){c=d.y>0.?vec3(.78,.76,.72):mix(vec3(.3,.19,.11),vec3(.35,.33,.31),step(.6,s3))*(.98-fine*.13+fine*.15*step(.12,fract(q.x*5.)));if(d.y>0.)c+=vec3(1.,.85,.6)*smoothstep(.5,.2,length(q.xz-vec2(0.,-1.9)))*2.*night;}
+ else{c=wall;if(t3.z<=t3.x&&fine>.3){vec2 f=abs(q.xy-vec2(s2-.5,.25))-vec2(.45,.32);if(max(f.x,f.y)<0.)c=max(f.x,f.y)>-.05?vec3(.12,.08,.05):mix(vec3(.25,.35,.45),vec3(.7,.5,.3),rh(id+floor(q.xy*9.)));vec2 dr=abs(q.xy-vec2((s3-.5)*1.8,-.45))-vec2(.42,1.);if(s1>.6&&max(dr.x,dr.y)<0.)c=vec3(.28,.2,.14);}}
  float zp=-1.6-s2,tf=(zp-p.z)/d.z;if(tf>0.&&tf<t){vec3 f=p+d*tf;float x=f.x-(s3-.5)*1.1,lx=f.x+1.05*sign(s3-.5);float sofa=step(abs(x),.85)*step(f.y,-.75)+step(abs(abs(x)-.78),.12)*step(f.y,-.55);float lampS=step(abs(lx),.03)*step(f.y,-.1)+step(abs(lx),.2)*step(abs(f.y-.08),.17);
   if(sofa>0.){c=mix(vec3(.25,.13,.12),vec3(.15,.2,.28),s1);q=f;}else if(lampS>0.){c=vec3(1.,.8,.5)*(.5+2.*night);q=f;}}
  float on=step(.5,s3),tv=step(.9,s2),fall=exp(q.z*.35);vec3 day=c*(.05+.2*fall),lit=c*(tv>.5?vec3(.35,.5,1.):vec3(1.,.68,.36))*(1.25-.12*length(q-vec3(0.,1.2,-1.9)));
  vec3 r=day*(1.-night*.97)+lit*on*(night*1.5+.10);vec3 cloth=mix(vec3(.75,.7,.6),vec3(.5,.2,.18),step(.75,s2));
- if(s1>.25&&abs(p.x)>.36+.2*s2)r=cloth*(.75+.25*sin(p.x*70.))*(.16*(1.-night*.95)+on*night*.7);
- if(s1<.5&&p.y>.9-s2*1.1)r=vec3(.8,.77,.7)*(.7+.3*step(.3,fract(p.y*14.)))*(.18*(1.-night*.95)+on*night*.8);
- return r;}\n`;
+ if(s1>.25&&abs(p.x)>.36+.2*s2)r=cloth*(.75+.25*fine*sin(p.x*70.))*(.16*(1.-night*.95)+on*night*.7);
+ if(s1<.5&&p.y>.9-s2*1.1)r=vec3(.8,.77,.7)*(.9-fine*.2+.3*fine*step(.3,fract(p.y*14.)))*(.18*(1.-night*.95)+on*night*.8);
+ vec3 avg=mix(vec3(.10,.09,.07)*(1.-night),mix(vec3(.55,.38,.2),vec3(.3,.4,.6),step(.9,s2))*on*night,night);
+ return min(mix(r,avg,smoothstep(.06,.3,px)),vec3(2.6));}\n`;
 export function roomGlass(){const m=new THREE.MeshStandardMaterial({color:'#05070a',roughness:.05,metalness:0,envMapIntensity:1.15});m.userData.keep=true;
  return hook(m,'room',s=>{for(const k of['uNight','uRooms'])s.uniforms[k]=U[k];
   s.vertexShader='varying vec3 vRp,vRc;flat varying vec2 vRs;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -77,21 +78,34 @@ export function roomGlass(){const m=new THREE.MeshStandardMaterial({color:'#0507
   #ifdef USE_INSTANCING
   wm_=modelMatrix*instanceMatrix;
   #endif
-  vRp=position;vRc=(inverse(wm_)*vec4(cameraPosition,1.)).xyz;vRs=floor(wm_[3].xz*3.)+wm_[3].y*7.;`);
-  s.fragmentShader='varying vec3 vRp,vRc;flat varying vec2 vRs;uniform float uNight,uRooms;\n'+ROOM+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(uRooms>.5&&vRc.z>0.)totalEmissiveRadiance+=room(vec3(vRp.xy,0.),normalize(vec3(vRp.xy,0.)-vRc),vRs,uNight);')})}
+  vRp=position;vRc=(inverse(wm_)*vec4(cameraPosition,1.)).xyz;vRs=mod(floor(wm_[3].xz*3.+.5),61.)+floor(wm_[3].y*2.);`);
+  s.fragmentShader='varying vec3 vRp,vRc;flat varying vec2 vRs;uniform float uNight,uRooms;\n'+ROOM+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(uRooms>.5&&vRc.z>0.)totalEmissiveRadiance+=room(vec3(vRp.xy,0.),normalize(vec3(vRp.xy,0.)-vRc),vRs,uNight,length(fwidth(vRp.xy)));')})}
 export function roomTower(m){return hook(m,'tower',s=>{for(const k of['uNight','uRooms'])s.uniforms[k]=U[k];
- s.vertexShader='varying vec3 vTw;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTw=(modelMatrix*vec4(position,1.)).xyz;');
- s.fragmentShader='varying vec3 vTw;uniform float uNight,uRooms;\n'+ROOM+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
- {vec2 cu=vMapUv,f=fract(cu);vec3 dir=normalize(vTw-cameraPosition),N=normalize(cross(dFdx(vTw),dFdy(vTw)));if(dot(N,dir)>0.)N=-N;vec3 T=normalize(cross(vec3(0.,1.,0.),N));float sg=sign(dFdx(cu.x)*dot(dFdx(vTw),T)+dFdy(cu.x)*dot(dFdy(vTw),T));
- float pane_=step(.05,f.x)*step(f.x,.95)*step(.06,f.y)*step(f.y,.94),fade=1.-smoothstep(120.,260.,distance(vTw,cameraPosition));
- if(uRooms>.5&&pane_*fade>0.&&abs(N.y)<.5){vec3 p=vec3((f.x-.5)*2.6*sg,(f.y-.5)*2.95,0.),d=vec3(dot(dir,T),dir.y,dot(dir,N));vec3 r=room(p,d,floor(cu)+floor(N.xz*9.),uNight);diffuseColor.rgb*=1.-.75*fade;totalEmissiveRadiance=mix(totalEmissiveRadiance,r,fade);}}`)})}
+ s.vertexShader='varying vec3 vTw,vTn;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTw=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;vTn=inverseTransformDirection(normalMatrix*objectNormal,viewMatrix);');
+ s.fragmentShader='varying vec3 vTw,vTn;uniform float uNight,uRooms;\n'+ROOM+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+ {vec2 cu=vMapUv,f=fract(cu);vec3 dir=normalize(vTw),N=normalize(vTn);if(dot(N,dir)>0.)N=-N;vec3 T=normalize(cross(vec3(0.,1.,0.),N));float sg=sign(dFdx(cu.x)*dot(dFdx(vTw),T)+dFdy(cu.x)*dot(dFdy(vTw),T));
+ vec2 w_=fwidth(cu)*.75+1e-4,e_=smoothstep(vec2(.05)-w_,vec2(.05)+w_,f)*smoothstep(vec2(.05)-w_,vec2(.05)+w_,1.-f);float pane_=e_.x*e_.y,fade=(1.-smoothstep(120.,260.,length(vTw)))*pane_;
+ if(uRooms>.5&&fade>.01&&abs(N.y)<.5){vec3 p=vec3((f.x-.5)*2.6*sg,(f.y-.5)*2.95,0.),d=vec3(dot(dir,T),dir.y,dot(dir,N));vec3 r=room(p,d,floor(cu),uNight,length(w_)*4.);diffuseColor.rgb*=1.-.75*fade;totalEmissiveRadiance=mix(totalEmissiveRadiance,r,fade);}}`)})}
 /* clear glass that bends whatever is behind it, using the previous frame */
 export function refractive(tint='#dff2f2',bend=.06){const m=new THREE.MeshStandardMaterial({color:'#000',roughness:.03,metalness:0,envMapIntensity:1.4});m.userData.keep=m.userData.glass=true;m.depthWrite=false;m.side=THREE.DoubleSide;const tc={value:new THREE.Color(tint)},amt={value:bend};
  return hook(m,'refr',s=>{s.uniforms.tPrev=U.tPrev;s.uniforms.uRes=U.uRes;s.uniforms.uTint=tc;s.uniforms.uAmt=amt;s.fragmentShader='uniform sampler2D tPrev;uniform vec2 uRes;uniform vec3 uTint;uniform float uAmt;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
  {vec3 n=normalize(vNormal)*(gl_FrontFacing?1.:-1.);vec2 uv=gl_FragCoord.xy/uRes,o=n.xy*uAmt;vec3 c=vec3(texture2D(tPrev,uv-o*.94).r,texture2D(tPrev,uv-o).g,texture2D(tPrev,uv-o*1.06).b);totalEmissiveRadiance+=min(c,vec3(8.))*uTint;}`)})}
 let CLEAR;export const clearGlass=()=>CLEAR||=refractive('#eef7f5',.010);
 export const brushed=(c,r=.32)=>{const m=new THREE.MeshPhysicalMaterial({color:c,metalness:.95,roughness:r,anisotropy:.85,anisotropyRotation:Math.PI/2});m.userData.keep=m.userData.uv=true;return m};
-export const coat=c=>{const m=flakes(new THREE.MeshPhysicalMaterial({color:c,metalness:.45,roughness:.32,clearcoat:1,clearcoatRoughness:.05}));m.userData.keep=true;return m};
+/* the real street, mirrored: every surface that asks for it looks up a picture of its surroundings */
+export function mirrored(m,f0=.05,rough=false){return hook(m,'mir'+f0+rough,s=>{s.uniforms.uCube=U.uCube;s.uniforms.uMir=U.uMir;s.fragmentShader='uniform samplerCube uCube;uniform float uMir;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`if(uMir>.5){vec3 vN=normalize(vNormal);
+  #ifdef DOUBLE_SIDED
+  if(!gl_FrontFacing)vN=-vN;
+  #endif
+  vec3 eV=normalize(vViewPosition);float nv_=clamp(dot(vN,eV),0.,1.);vec3 rw=inverseTransformDirection(reflect(-eV,vN),viewMatrix);${rough?'float gz_=1.-smoothstep(.12,.5,roughnessFactor),fr=(mix('+f0.toFixed(3)+',.75,metalnessFactor)+.6*pow(1.-nv_,5.))*gz_,lod_=roughnessFactor*9.;vec3 tint_=mix(vec3(1.),diffuseColor.rgb*1.3,metalnessFactor);':'float fr='+f0.toFixed(3)+'+(1.-'+f0.toFixed(3)+')*pow(1.-nv_,5.),lod_=0.;vec3 tint_=vec3(1.);'}
+  vec3 rc=min(textureLod(uCube,rw,lod_).rgb,vec3(12.))*tint_;outgoingLight=outgoingLight*(1.-fr*.8)+rc*fr;
+  #ifdef OPAQUE
+  #else
+  diffuseColor.a=max(diffuseColor.a,min(1.,fr+dot(rc*fr,vec3(.33))));
+  #endif
+ }
+ #include <opaque_fragment>`)})}
+export const coat=c=>{const m=mirrored(flakes(new THREE.MeshPhysicalMaterial({color:c,metalness:.45,roughness:.32,clearcoat:1,clearcoatRoughness:.05})),.06);m.userData.keep=true;return m};
 export const boxUV=g=>{const p=g.attributes.position,n=g.attributes.normal,u=new Float32Array(p.count*2);for(let i=0;i<p.count;i++){const ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i));u[i*2]=ax>.6?p.getZ(i):p.getX(i);u[i*2+1]=ay>.6?p.getZ(i):p.getY(i)}g.setAttribute('uv',new THREE.BufferAttribute(u,2));return g};
 /* ================= sky: scattering plus ray-marched clouds, painted into a dome a slice at a time ================= */
 const DOME=`vec2 domeUV(vec3 d){return vec2(atan(d.z,d.x)/6.2831853+.5,sqrt(clamp(d.y,0.,1.)));}\n`;
@@ -185,7 +199,7 @@ export function waterMaterial(depth){return new THREE.ShaderMaterial({uniforms:{
   #include <colorspace_fragment>
  }`})}
 /* ================= the frame ================= */
-export async function makeFX({renderer,scene,camera,sun,isWater,hide,movers,lamps,cull}){
+export async function makeFX({renderer,scene,camera,sun,isWater,hide,movers,lamps,cull,focus}){
  const buf=new Uint8Array(await(await fetch('m/cloud64.bin')).arrayBuffer()),noise=new THREE.Data3DTexture(buf,64,64,64);noise.format=THREE.RGFormat;noise.type=THREE.UnsignedByteType;noise.minFilter=noise.magFilter=THREE.LinearFilter;noise.wrapS=noise.wrapT=noise.wrapR=THREE.RepeatWrapping;noise.unpackAlignment=1;noise.needsUpdate=true;U.tNoise.value=noise;
  const quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2)),qs=new THREE.Scene(),qc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);quad.frustumCulled=false;qs.add(quad);
  const pass=(f,u,o={})=>new THREE.ShaderMaterial({vertexShader:FSV,fragmentShader:f,uniforms:u,depthTest:false,depthWrite:false,toneMapped:false,...o});
@@ -224,10 +238,17 @@ export async function makeFX({renderer,scene,camera,sun,isWater,hide,movers,lamp
   plane.set(v3(0,1,0),-.05).applyMatrix4(mcam.matrixWorldInverse);clip.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);const e=mcam.projectionMatrix.elements;q4.set((Math.sign(clip.x)+e[8])/e[0],(Math.sign(clip.y)+e[9])/e[5],-1,(1+e[10])/e[14]);clip.multiplyScalar(2/clip.dot(q4));e[2]=clip.x;e[6]=clip.y;e[10]=clip.z+1;e[14]=clip.w;mcam.projectionMatrixInverse.copy(mcam.projectionMatrix).invert();
   const off=[];for(const o of hide())if(o.visible){off.push(o);o.visible=false}const sm=renderer.shadowMap.autoUpdate,bg=scene.background,sv=skyMesh.visible;renderer.shadowMap.autoUpdate=false;skyMesh.visible=false;scene.background=null;for(const w of rivers)w.visible=false;renderer.setRenderTarget(mir);renderer.setClearColor(0,0);renderer.clear();renderer.render(scene,mcam);for(const w of rivers)w.visible=true;scene.background=bg;skyMesh.visible=sv;renderer.shadowMap.autoUpdate=sm;for(const o of off)o.visible=true;
   for(const w of rivers){w.uniforms.tMirror.value=mir.texture;w.uniforms.uMVP.value.copy(m)}}
- const prevVP=new THREE.Matrix4(),VP=new THREE.Matrix4(),tmp=v3();let vis=0,started=false,frame=0;
+ // the picture of the street that paint and glass reflect: one side of the box is redrawn at a time
+ const CN=coarse?128:256,cubes=[0,1].map(()=>new THREE.WebGLCubeRenderTarget(CN,{type:THREE.HalfFloatType,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:false})),eye=new THREE.CubeCamera(.4,420,cubes[0]);let cw=0,cf=0,cubeReady=false,every=1;eye.coordinateSystem=renderer.coordinateSystem;eye.updateCoordinateSystem();
+ function probe(all){do{const f=focus();if(cf===0){eye.position.set(f.x,f.y,f.z);eye.updateMatrixWorld(true)}const t=cubes[cw],off=[];for(const o of f.hide)if(o&&o.visible){o.visible=false;off.push(o)}const sm=renderer.shadowMap.autoUpdate,bg=scene.background;renderer.shadowMap.autoUpdate=false;t.texture.generateMipmaps=cf===5;renderer.setRenderTarget(t,cf);renderer.setClearColor(0,1);renderer.clear();renderer.render(scene,eye.children[cf]);renderer.shadowMap.autoUpdate=sm;for(const o of off)o.visible=true;if(++cf>5){cf=0;U.uCube.value=t.texture;U.uMir.value=1;cw^=1;cubeReady=true}}while(all&&cf)}
+ const prevVP=new THREE.Matrix4(),VP=new THREE.Matrix4(),tmp=v3();let vis=0,started=false,frame=0,all0=false;
  // slow machines: shed the costliest effects first, resolution last
- let n=0,t=0,step=0;const LADDER=[['planar','ssr'],['displace','shafts','near'],['depth'],['ao','blur'],'px'];
- function adapt(dt){if(document.hidden||dt>.2)return;n++;t+=dt;if(t<3)return;const fps=n/t;api.fps=fps;n=t=0;if(!api.auto||fps>45||step>=LADDER.length)return;const s=LADDER[step++];if(Array.isArray(s))for(const k of s)FX[k]=false;else{renderer.setPixelRatio(Math.min(devicePixelRatio,1));resize()}api.onchange?.()}
+ // Real frame time decides, in short windows: cheap savings first, then sharpness, and sharpness comes back when there is room.
+ let n=0,step=0,t0=0,good=0,scale=1;const full=renderer.getPixelRatio(),LADDER=[['planar','ssr'],['shafts','displace','near'],['ao'],['depth','blur']];
+ function sharp(k){k=Math.max(.55,Math.min(1,k));if(k===scale)return false;scale=k;renderer.setPixelRatio(full*k);resize();return true}
+ function adapt(){const now=performance.now();if(document.hidden||!t0||now-t0>4000){t0=now;n=0;return}n++;if(now-t0<900||n<12)return;const fps=n*1000/(now-t0);api.fps=fps;api.scale=scale;api.step=step;t0=now;n=0;if(!api.auto)return;
+  if(fps<50){good=0;const hurry=fps<32?2:1;every=fps<40?3:2;for(let i=0;i<hurry;i++){if(step<LADDER.length&&(step<=(1-scale)*8||scale<=.55))for(const k of LADDER[step++])FX[k]=false;else if(sharp(+(scale-(fps<32?.15:.1)).toFixed(2))){}else if(step<LADDER.length)for(const k of LADDER[step++])FX[k]=false}api.onchange?.()}
+  else if(fps>57&&++good>6&&scale<1){good=0;sharp(+(scale+.05).toFixed(2))}}
  const api={fps:0,auto:true,skyMesh,rivers,resize,redraw,cover:skyM.uniforms.uCover,set(k,v){api.auto=false;FX[k]=v},
   render(dt,now){
    U.uTime.value=now;domeT+=dt;frame++;U.uCam.value.copy(camera.position);U.uRooms.value=+FX.rooms;DEPTH.value=+FX.depth;
@@ -235,12 +256,13 @@ export async function makeFX({renderer,scene,camera,sun,isWater,hide,movers,lamp
    skyMesh.visible=FX.clouds;
    camera.updateMatrixWorld();VP.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
    if(frame%12===1)nearWater=isWater(camera.position);const doM=FX.planar&&nearWater;for(const w of rivers)w.uniforms.uMirror.value=+doM;if(doM)mirror();
+   if(FX.mirror){if(!cubeReady&&!all0)all0=true,probe(true);else if(frame%every===0)probe(false)}U.uMir.value=+(FX.mirror&&cubeReady);
    renderer.setRenderTarget(main);renderer.setClearColor(0,1);renderer.clear();renderer.render(scene,camera);{copyM.uniforms.tA.value=main.texture;run(copyM,comp);U.tPrev.value=comp.texture;const g=FX.occlude?cull.boxes():null;if(g)scene.add(g);const mask=camera.layers.mask,bg=scene.background,ac=renderer.autoClear,au=renderer.shadowMap.autoUpdate;camera.layers.set(4);scene.background=null;renderer.autoClear=false;renderer.shadowMap.autoUpdate=false;renderer.setRenderTarget(main);renderer.render(scene,camera);renderer.autoClear=ac;renderer.shadowMap.autoUpdate=au;scene.background=bg;camera.layers.mask=mask;if(g)scene.remove(g)}
    cu.tDepth.value=main.depthTexture;cu.tColor.value=main.texture;cu.uIP.value.copy(camera.projectionMatrixInverse);cu.uCW.value.copy(camera.matrixWorld);cu.uVP.value.copy(VP);
    if(FX.ao)run(aoM,half);
    const dv=FX.fog||FX.shafts;if(dv){const s=sun.shadow.map;volM.uniforms.tShadow.value=s?.texture||null;volM.uniforms.uShafts.value=FX.shafts&&s?1:0;volM.uniforms.uFog.value=+FX.fog;lamps(camera.position,lampU.value);run(volM,vol)}
    const wet=FX.ssr&&U.uWet.value>.02;if(wet)run(ssrM,ssr);
-   let blur=false;if(FX.blur&&started){velM.uniforms.uPVP.value.copy(prevVP);velM.uniforms.uScale.value=Math.min(1.4,.5/60/Math.max(dt,.004));for(const m of movers()){const g=m.root,u=g.userData;if(!u.pm){u.pm=g.matrixWorld.clone();u.dm=new THREE.Matrix4();g.traverse(o=>{if(!o.isMesh)return;o.layers.enable(3);o.onBeforeRender=(r,s,c,ge,ma)=>{if(ma===velM){velM.uniforms.uDelta.value.copy(u.dm);velM.uniformsNeedUpdate=true}}})}
+   let blur=false;if(FX.blur&&started){velM.uniforms.uPVP.value.copy(prevVP);velM.uniforms.uScale.value=Math.min(1.4,.5/60/Math.max(dt,.004));for(const m of movers()){const g=m.root,u=g.userData;if(!u.pm){u.pm=g.matrixWorld.clone();u.dm=new THREE.Matrix4();g.traverse(o=>{if(!o.isMesh)return;o.layers.enable(3);const ob=o.onBeforeRender;o.onBeforeRender=function(r,s,c,ge,ma,gr){ob?.call(this,r,s,c,ge,ma,gr);if(ma===velM){velM.uniforms.uDelta.value.copy(u.dm);velM.uniformsNeedUpdate=true}}})}
      else{u.dm.copy(g.matrixWorld).invert().premultiply(u.pm);u.pm.copy(g.matrixWorld);if(m.fast&&g.visible)blur=true}}
     if(blur){const mask=camera.layers.mask,bg=scene.background,au=renderer.shadowMap.autoUpdate;camera.layers.set(3);scene.overrideMaterial=velM;scene.background=null;renderer.shadowMap.autoUpdate=false;renderer.setRenderTarget(vel);renderer.setClearColor(0,0);renderer.clear();renderer.render(scene,camera);renderer.shadowMap.autoUpdate=au;scene.overrideMaterial=null;scene.background=bg;camera.layers.mask=mask}}
    const c=compM.uniforms;c.tAO.value=half.texture;c.tVol.value=vol.texture;c.tSSR.value=ssr.texture;c.tVel.value=vel.texture;c.uAO.value=+FX.ao;c.uVol.value=+dv;c.uSSR.value=+wet;c.uBlur.value=+blur;c.uAir.value=+FX.air;run(compM,comp);
@@ -249,5 +271,5 @@ export async function makeFX({renderer,scene,camera,sun,isWater,hide,movers,lamp
     if(FX.flare){stM.uniforms.tA.value=mips[1].texture;stM.uniforms.uFirst.value=1;stM.uniforms.uS.value=.006;run(stM,sk[0]);stM.uniforms.tA.value=sk[0].texture;stM.uniforms.uFirst.value=0;stM.uniforms.uS.value=.022;run(stM,sk[1])}}
    const f=finM.uniforms;f.tColor.value=comp.texture;f.tBloom.value=ups[0].texture;f.tStreak.value=sk[1].texture;f.uBloom.value=+FX.bloom;f.uFlare.value=+FX.flare;
    tmp.copy(camera.position).addScaledVector(U.trueSun,1000).project(camera);const on=tmp.z<1&&Math.abs(tmp.x)<1.05&&Math.abs(tmp.y)<1.05&&U.trueSun.y>0;vis+=((on?1:0)-vis)*Math.min(1,dt*8);f.uSunVis.value=vis;if(on)f.uSunUV.value.set(tmp.x*.5+.5,tmp.y*.5+.5);
-   run(finM,null);prevVP.copy(VP);started=true;adapt(dt)}};
+   run(finM,null);prevVP.copy(VP);started=true;adapt()}};
  return api}

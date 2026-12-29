@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {skin} from './fx.js';
+import {model as KITMODEL} from './kit.js';
 import {A,group} from './assets.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 const loader=new GLTFLoader(),texL=new THREE.TextureLoader(),load=u=>loader.loadAsync(u);
@@ -43,7 +44,9 @@ function retarget(lib,clip,base){
 const native={},shared={},byName=new Map(),asked=new Map();let lib;
 /* clothes get a different dye per person; skin tones are left alone */
 const dyed=(m)=>{m.onBeforeCompile=s=>{s.uniforms.uDye=m.userData.dye;s.fragmentShader='uniform vec3 uDye;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
- {vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),sat=(mx-mn)/(mx+1e-4);float hue=c.r-c.b;float skin=smoothstep(.10,.22,hue/(mx+1e-4))*step(c.b,c.g)*step(c.g,c.r)*smoothstep(.12,.25,sat);float a=uDye.x,cs=cos(a),sn=sin(a);vec3 k=vec3(.57735);vec3 d=c*cs+cross(k,c)*sn+k*dot(k,c)*(1.-cs);d=mix(vec3(dot(d,vec3(.3,.59,.11))),d,uDye.y)*uDye.z;diffuseColor.rgb=mix(max(d,0.),c,skin);}`)};m.customProgramCacheKey=()=>'dye';return m};
+ {vec3 c=diffuseColor.rgb;float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b)),sat=(mx-mn)/(mx+1e-4);float hue=c.r-c.b;float skin=smoothstep(.10,.22,hue/(mx+1e-4))*step(c.b,c.g)*step(c.g,c.r)*smoothstep(.12,.25,sat);float a=uDye.x,cs=cos(a),sn=sin(a);vec3 k=vec3(.57735);vec3 d=c*cs+cross(k,c)*sn+k*dot(k,c)*(1.-cs);d=mix(vec3(dot(d,vec3(.3,.59,.11))),d,min(uDye.y,1.5))*uDye.z;if(uDye.y>2.){float l=dot(c,vec3(.3,.59,.11));d=vec3(.015,.21,.13)*(.45+l*1.9);}diffuseColor.rgb=mix(max(d,0.),c,skin);}`)};m.customProgramCacheKey=()=>'dye';return m};
+/* how fast the body really travels in a clip: the speed at which a planted foot slides back under it */
+function strideOf(rig,mx,T){const N=60,ft=['L_Foot','R_Foot'].map(n=>rig.getObjectByName('Bip01_'+n)),P=[];for(let i=0;i<=N;i++){mx.setTime(T*i/N*.9999);rig.updateMatrixWorld(true);P.push(ft.map(b=>wp(b)))}const lo=Math.min(...P.flat().map(p=>p.y)),hi=Math.max(...P.flat().map(p=>p.y)),v=[];for(let i=0;i<N;i++)for(const f of[0,1]){const a=P[i][f],b=P[i+1][f];if(a.y<lo+(hi-lo)*.16&&b.y<lo+(hi-lo)*.16)v.push(Math.hypot(b.x-a.x,b.z-a.z)/(T/N))}v.sort((a,b)=>a-b);return v.length?v[v.length>>1]:0}
 async function loadPerson(name){
  const g=/Female|Medical_F/.test(name)?'f':'m',gl=await load(`av/${name}.glb`),scene=gl.scene;
  scene.traverse(o=>{if(!o.isMesh)return;const[p,part]=o.material.name.split('_');const base={map:tex(`av/${p}_${part}_color.webp`,true),vertexColors:!!o.geometry.attributes.color};
@@ -52,7 +55,7 @@ async function loadPerson(name){
  scene.updateMatrixWorld(true);const get=b=>scene.getObjectByName('Bip01_'+b),fwd=facing(get),height=wp(get('Head')).y-wp(get('L_Toe0')).y,base={name,scene,fwd,scale:1.62/height,g,clips:{},free:[],used:0};
  if(!shared[g]){ // movements are worked out once per body type and shared by everyone with that skeleton
   const c={},names=new Set();scene.traverse(o=>names.add(o.name));
-  for(const k of['idle','walk','jog','sprint','look']){const n=native[g+k],s=split(k,n.tracks.filter(t=>t.name.endsWith('.quaternion')&&names.has(t.name.split('.')[0])),n.duration),probe=clone(scene),mx=new THREE.AnimationMixer(probe);mx.clipAction(s.lo).play();mx.clipAction(s.hi).play();mx.setTime(0);probe.updateMatrixWorld(true);const d=facing(b=>probe.getObjectByName('Bip01_'+b));s.yaw=Math.atan2(d.z,d.x);c[k]=s}
+  for(const k of['idle','walk','jog','sprint','look']){const n=native[g+k],s=split(k,n.tracks.filter(t=>t.name.endsWith('.quaternion')&&names.has(t.name.split('.')[0])),n.duration),probe=clone(scene),mx=new THREE.AnimationMixer(probe);mx.clipAction(s.lo).play();mx.clipAction(s.hi).play();mx.setTime(0);probe.updateMatrixWorld(true);const d=facing(b=>probe.getObjectByName('Bip01_'+b));s.yaw=Math.atan2(d.z,d.x);if(k==='walk'||k==='jog'||k==='sprint')s.stride=strideOf(probe,mx,n.duration)*1.62/height;c[k]=s}
   for(const[k,n]of[['crouch','Crouch_Idle_Loop'],['sneak','Crouch_Fwd_Loop'],['jump','Jump_Loop'],['land','Jump_Land'],['roll','Roll'],['sit','Driving_Loop'],['reach','Interact'],['aim','Pistol_Aim_Neutral'],['shoot','Pistol_Shoot'],['reload','Pistol_Reload'],['stab','Sword_Attack'],['knife','Sword_Idle'],['death','Death01'],['talk','Idle_Talking_Loop'],['dance','Dance_Loop']]){c[k]=retarget(lib,lib.animations.find(a=>a.name===n),base);c[k].yaw=Math.atan2(fwd.z,fwd.x);await new Promise(r=>setTimeout(r))}
   shared[g]=c}
  base.clips=shared[g];bases.push(base);byName.set(name,base);return base}
@@ -63,7 +66,7 @@ export async function loadAvatars(progress){
 let busy=0;export function person(name){const b=byName.get(name);if(b)return b;if(!asked.has(name)&&busy<2){busy++;asked.set(name,loadPerson(name).catch(()=>asked.delete(name)).finally(()=>busy--))}return null}
 export const castSize=()=>byName.size;
 export const hasUpper=s=>['aim','shoot','reload','stab','knife'].includes(s);
-const ONCE=new Set(['land','roll','shoot','reload','stab','death','reach']);
+const ONCE=new Set(['fall','land','roll','shoot','reload','stab','death','reach']);
 /* object pool: people who leave the street are reused, not rebuilt */
 export function makeHuman(look={}){
  let base=look.name&&byName.get(look.name);if(!base){const l=look.avoid?bases.filter(b=>!look.avoid.includes(b.name)&&!/Police|Construction/.test(b.name)):bases;base=(l.length?l:bases)[Math.random()*(l.length||bases.length)|0]}let h=look.keep?null:base.free.pop();
@@ -73,28 +76,28 @@ export function makeHuman(look={}){
   h={root,turn,lift,model,mixer,base,bone,meshes,now:{},extras:[],rest:model.scale.clone(),probe:[['L_Toe0',.02],['R_Toe0',.02],['L_Foot',.08],['R_Foot',.08],['Pelvis',.13],['Head',.12],['L_Hand',.04],['R_Hand',.04]].map(([n,r])=>[bone(n),r])}}
  h.model.scale.copy(h.rest).multiplyScalar(base.scale*(look.height||.95+Math.random()*.1));for(const o of h.meshes)o.castShadow=true;h.root.visible=true;h.lift.position.y=0;
  const plain=look.keep||/Police|Construction|Medical|Chef/.test(base.name);if(h.model.userData.dye)h.model.userData.dye.value.set(plain?0:(Math.random()-.5)*5.6,plain?1:.55+Math.random()*.7,plain?1:.72+Math.random()*.5);return h}
-export function releaseHuman(h){h.root.removeFromParent();for(const e of h.extras)e.removeFromParent();h.extras.length=0;h.mixer.stopAllAction();h.now={};if(h.held)hold(h,null);if(h.base.free.length<6)h.base.free.push(h);else{h.mixer.uncacheRoot(h.model);for(const o of h.meshes)if(o.userData.dye)o.material.dispose()}}
+export function releaseHuman(h){h.root.removeFromParent();for(const e of h.extras)e.removeFromParent();h.extras.length=0;h.pose=null;h.mixer.stopAllAction();h.now={};if(h.held)hold(h,null);if(h.base.free.length<6)h.base.free.push(h);else{h.mixer.uncacheRoot(h.model);for(const o of h.meshes)if(o.userData.dye)o.material.dispose()}}
 function play(h,layer,name,rate){
  const c=h.base.clips[name]||h.base.clips.idle,cur=h.now[layer];
  if(cur?.name!==name){const a=h.mixer.clipAction(c[layer]);a.reset();a.enabled=true;a.setLoop(ONCE.has(name)?THREE.LoopOnce:THREE.LoopRepeat);a.clampWhenFinished=true;a.play();if(cur){a.crossFadeFrom(cur.a,.18,false)}else a.fadeIn(.01);h.now[layer]={name,a}}
- h.now[layer].a.timeScale=rate}
+ const q=h.now[layer].a;if(rate<0&&q.paused&&q.time>.02)q.paused=false;q.timeScale=rate}
 const tmp=V();
 export function animate(h,dt,state,speed=0,extra=0,upper=null){
  let lower=state,rate=1;
- if(state==='walk')rate=speed/1.35;if(state==='jog')rate=speed/2.9;if(state==='sprint')rate=speed/6;
+ if(state==='walk'||state==='jog'||state==='sprint'){const s=h.base.clips[state].stride||{walk:1.35,jog:2.9,sprint:6}[state];rate=Math.max(.45,Math.min(1.7,speed/(s*h.model.scale.x/(h.rest.x*h.base.scale))))}
  if(state==='crouch'&&speed>.2){lower='sneak';rate=speed/1.2}
- if(state==='phone')lower='talk';if(state==='flex')lower='dance';
+ if(state==='fall'||state==='getup'){lower='death';rate=state==='fall'?1.7:-1.25}if(state==='phone')lower='talk';if(state==='flex')lower='dance';
  if(state==='roll')rate=h.base.clips.roll.lo.duration/.75;if(state==='land')rate=2.5;if(state==='reach')rate=1.6;
  play(h,'lo',lower,rate);
  const up=upper||lower;play(h,'hi',up,up===lower?rate:up==='stab'?1.6:up==='reload'?1.2:1);
  h.mixer.update(dt);
  const yaw=(h.base.clips[lower]||h.base.clips.idle).yaw||0;h.turn.rotation.y=yaw;
- h.root.updateMatrixWorld(true);let low=1e9;for(const[b,r]of h.probe){b.getWorldPosition(tmp);low=Math.min(low,tmp.y-r)}
+ h.pose?.(h);h.root.updateMatrixWorld(true);let low=1e9;for(const[b,r]of h.probe){b.getWorldPosition(tmp);low=Math.min(low,tmp.y-r)}
  const off=low-h.root.position.y;if(isFinite(off))h.lift.position.y-=state==='jump'?0:off/h.root.scale.y}
 export function hold(h,kind){
  if(h.held){h.held.parent.remove(h.held);h.held=null}if(!kind)return;
  const hand=h.bone('R_Hand'),finger=h.bone('R_Finger2');h.root.updateMatrixWorld(true);
- const g=new THREE.Group(),src=kind==='pistol'?A.pistol:A.knife,m=group(src);m.rotation.y=src.alongX?0:Math.PI/2;m.position.x=kind==='pistol'?.1:.14;g.add(m);
+ const g=new THREE.Group(),gun=kind!=='knife',m=gun?KITMODEL('g_'+kind):group(A.knife);if(gun){m.position.set(.03,.02,0);g.userData.tip=new THREE.Vector3({pistol:.17,shotgun:.63,rifle:.59,sniper:.83,lmg:.71}[kind],.055,0)}else{m.rotation.y=A.knife.alongX?0:Math.PI/2;m.position.x=.14}g.add(m);
  const s=hand.getWorldScale(V()).x;g.scale.setScalar(1/s);
- const dir=hand.worldToLocal(wp(finger)).normalize();g.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),dir);g.position.copy(dir).multiplyScalar(.04/s);
+ const dir=hand.worldToLocal(wp(finger)).normalize();{const th=h.bone('R_Finger0'),up=th?hand.worldToLocal(wp(th)).normalize():new THREE.Vector3(0,1,0);up.addScaledVector(dir,-up.dot(dir)).normalize();const sd=new THREE.Vector3().crossVectors(dir,up);g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(dir,up,sd))}g.position.copy(dir).multiplyScalar(.04/s);
  hand.add(g);h.held=g}

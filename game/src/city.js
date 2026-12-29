@@ -64,23 +64,7 @@ export function monuments(scene,ll,walls,labels,plant){
  const trees=[];for(let s=185;s<1500;s+=8.5)for(const t of[-44,-33,33,44]){const[x,z]=P(s+R()*2,t+R()*3-1.5);trees.push([x,0,z,R()*6,1.15+R()*.55])}
  for(let i=0;i<trees.length;i+=64)scene.add(plant(trees.slice(i,i+64).map(t=>(t[4]*=.95,t))));
  // busts around Old City
- const oc=ll(-75.1500,39.9489);for(let i=0;i<4;i++){const x=oc[0]+i*4,z=oc[1];add(scene,stone,x,.75,z,.8,1.5,.8);at('bust',x,1.5,z,Math.PI/2)}
- // Penn's Landing: boardwalk, tall ship, pavilion
- {const[x,z]=ll(-75.1412,39.9455);add(scene,wood,x,.2,z,40,.3,90);for(let i=-40;i<=40;i+=8){add(scene,stone,x+19,.8,z+i,.5,1.4,.5,0,CYL);add(scene,steel,x+19,1.5,z+i+4,.08,.08,8)}
-  const hx=x+31;add(scene,new THREE.MeshStandardMaterial({color:'#20242b'}),hx,1.8,z,8,3.4,36);add(scene,wood,hx,3.7,z,7,.4,34);
-  for(const dz of[-11,0,11]){add(scene,wood,hx,15,z+dz,.25,23,.25,0,CYL);for(const y of[10,15.5,21]){add(scene,wood,hx,y+2.4,z+dz,10,.18,.18);add(scene,new THREE.MeshStandardMaterial({color:'#ece4d0',side:THREE.DoubleSide}),hx,y,z+dz,8.6,4.4,.08)}}
-  for(const dz of[-24,24])for(const dx of[-12,-2]){add(scene,steel,x+dx,3,z+dz,.2,6,.2,0,CYL)}for(const dz of[-24,24])add(scene,steel,x-7,6.2,z+dz,12,.3,8);
-  add(scene,signMat("PENN'S LANDING"),x-18,4,z,14,2.2,.2,Math.PI/2);add(scene,stone,x-18,1.5,z-6,.4,3,.4);add(scene,stone,x-18,1.5,z+6,.4,3,.4);labels.push(["Penn's Landing",x,z])}
- // bridges over the two rivers
- const bridge=(p,q,name,color)=>{const A=ll(...p),B=ll(...q),dx=B[0]-A[0],dz=B[1]-A[1],L=Math.hypot(dx,dz),m=color?new THREE.MeshStandardMaterial({color,metalness:.6,roughness:.4}):stone,g=new THREE.Group();g.position.set(A[0],0,A[1]);g.rotation.y=-Math.atan2(dz,dx);scene.add(g);
-  for(const z of[-11,11]){add(g,m,L/2,1.3,z,L,.3,.3);for(let x=0;x<=L;x+=4)add(g,m,x,.7,z,.2,1.4,.2)}
-  for(const t of[.28,.72])for(const z of[-12,12])add(g,m,L*t,color?26:7,z,3,color?52:14,3);
-  if(color)for(const z of[-12,12]){let prev=null;for(let i=0;i<=40;i++){const x=i/40*L,k=i/40,y=k<.28?4+48*(k/.28)**1.6:k>.72?4+48*((1-k)/.28)**1.6:14+38*((k-.5)/.22)**2;if(prev){const ex=x-prev[0],ey=y-prev[1],c=add(g,m,(x+prev[0])/2,(y+prev[1])/2,z,Math.hypot(ex,ey),.5,.5);c.rotation.z=Math.atan2(ey,ex)}if(i%2===0)add(g,m,x,(y+1)/2,z,.14,y-1,.14);prev=[x,y]}}
-  labels.push([name,(A[0]+B[0])/2,(A[1]+B[1])/2])};
- bridge([-75.1366,39.9066],[-75.1220,39.9040],'Walt Whitman Bridge','#3f6f55');
- bridge([-75.1890,39.9468],[-75.1842,39.9468],'South Street Bridge',null);
- bridge([-75.1885,39.9558],[-75.1795,39.9551],'Market Street Bridge',null);
- bridge([-75.0705,39.9840],[-75.0575,39.9800],'Betsy Ross Bridge','#6b7480')}
+ const oc=ll(-75.1500,39.9489);for(let i=0;i<4;i++){const x=oc[0]+i*4,z=oc[1];add(scene,stone,x,.75,z,.8,1.5,.8);at('bust',x,1.5,z,Math.PI/2)}}
 /* ---- things people carry and wear ---- */
 export function outfit(h,kind){
  if(kind==='backpack'){h.root.updateMatrixWorld(true);const b=h.bone('Spine2'),p=b.getWorldPosition(new THREE.Vector3()),g=new THREE.Group(),c=['#22303f','#5a2b2b','#2f4a37','#3b3b3f','#6b5a2e'][Math.random()*5|0];for(const[x,y,z,sx,sy,sz,k]of[[-.2,-.02,0,.17,.4,.29,c],[-.3,-.08,0,.07,.24,.23,c],[-.02,.1,-.1,.24,.035,.05,'#1a1a1c'],[-.02,.1,.1,.24,.035,.05,'#1a1a1c']]){const o=new THREE.Mesh(PACK,mat(k));o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;g.add(o)}h.root.add(g);g.position.copy(h.root.worldToLocal(p));b.attach(g);h.extras.push(g);return}

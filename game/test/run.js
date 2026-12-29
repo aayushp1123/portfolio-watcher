@@ -7,7 +7,7 @@ const srv=http.createServer((q,r)=>{const f=q.url==='/'?'/index.html':q.url.spli
  const settle=async(n=6)=>{await ev(n=>new Promise(r=>{let i=0;const f=()=>++i>n?r():requestAnimationFrame(f);f()}),n)};
  const stats=()=>ev(()=>new Promise(r=>{const i=__bsh.renderer.info;i.autoReset=false;requestAnimationFrame(()=>{i.reset();const t=performance.now();requestAnimationFrame(()=>{r({ms:Math.round(performance.now()-t),calls:i.render.calls,tris:i.render.triangles,tex:i.memory.textures,geo:i.memory.geometries});i.autoReset=true})})}));
  await p.goto('http://localhost:'+srv.address().port);
- try{await p.waitForSelector('#play:not([disabled])',{timeout:260000})}catch(e){console.log(await p.textContent('#play'),errs);process.exit(1)}
+ try{await p.waitForSelector('#play:not([disabled])',{timeout:+(process.env.LOAD||90000)})}catch(e){console.log(await p.textContent('#play'),errs);process.exit(1)}
  console.log('loaded');if(process.argv[3]!=='nostart')await ev(()=>{__bsh.fx.auto=false;document.getElementById('play').click()});
  try{await require(process.argv[2])({p,w,shot,ev,settle,stats})}catch(e){console.log('FAIL',e.message.slice(0,400))}
  console.log('errors',errs);await br.close();srv.close()});
