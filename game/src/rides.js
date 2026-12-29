@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {frame,bend,reach,grip,aimBone} from './body.js';
 const V=()=>new THREE.Vector3(),UP=new THREE.Vector3(0,1,0),R=Math.random,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 /* seat, grips and pegs in each machine's own space (x forward, y up, z right) */
-const FIT={mx:{seat:[-.27,1.02,0],hands:[.262,1.185,.36],feet:[-.15,.43,.20],lean:.34},buggy:{seat:[.10,.71,-.29],hands:[.585,1.02,.15,-.29],feet:[.78,.50,.11,-.29],lean:-.10}};
+const FIT={mx:{seat:[-.30,1.04,0],hands:[.262,1.185,.36],feet:[-.15,.43,.20],lean:-.10},buggy:{seat:[.10,.71,-.29],hands:[.585,1.02,.15,-.29],feet:[.78,.50,.11,-.29],lean:-.10}};
 export const isRide=k=>k in FIT;
 /* two-bone leg: the foot goes to the peg, the knee points forward and out */
 function plant(h,s,to,pole){const T=h.bone(s+'_Thigh'),C=h.bone(s+'_Calf'),F=h.bone(s+'_Foot');if(!T||!C||!F)return;h.root.updateMatrixWorld(true);const a0=T.getWorldPosition(V()),k0=C.getWorldPosition(V()),f0=F.getWorldPosition(V()),a=a0.distanceTo(k0),b=k0.distanceTo(f0),d=V().subVectors(to,a0),L=Math.min(d.length(),(a+b)*.995),n=d.normalize(),p=pole.clone().addScaledVector(n,-pole.dot(n)).normalize(),x=(a*a-b*b+L*L)/(2*L),y=Math.sqrt(Math.max(0,a*a-x*x)),kn=a0.clone().addScaledVector(n,x).addScaledVector(p,y);
@@ -11,7 +11,9 @@ function plant(h,s,to,pole){const T=h.bone(s+'_Thigh'),C=h.bone(s+'_Calf'),F=h.b
 /* call from the figure's pose step: g is the machine's group, already placed for this frame */
 export function ridePose(h,g,{down=0,up=0}={}){const f=FIT[g.userData.kind];if(!f)return;g.updateMatrixWorld(true);const W=(x,y,z)=>g.localToWorld(V().set(x,y,z)),bike=g.userData.kind==='mx';h.ride=true;h.lift.position.y=0;h.root.rotation.order='YZX';h.root.rotation.set(g.rotation.x,g.rotation.y,g.rotation.z);h.root.updateMatrixWorld(true);
  const lat=V().set(0,0,1).applyQuaternion(g.getWorldQuaternion(new THREE.Quaternion())),seat=W(f.seat[0]-up*.10,f.seat[1]+up*.14,f.seat[2]),p=h.bone('Pelvis').getWorldPosition(V());h.root.position.add(seat).sub(p);h.root.updateMatrixWorld(true);
- bend(h,'Spine',lat,-f.lean*.55-up*.18);bend(h,'Spine1',lat,-f.lean*.45);bend(h,'Head',lat,f.lean*.8);h.root.updateMatrixWorld(true);
+ /* a still animation leaves last frame's bend in place: put the back straight before bending it again */
+ const back=['Spine','Spine1','Head'].map(n=>h.bone(n)).filter(Boolean),mem=h.back||=new Map();for(const b of back){const m=mem.get(b);if(m&&m.post.angleTo(b.quaternion)<1e-4)b.quaternion.copy(m.pre);mem.set(b,{pre:b.quaternion.clone(),post:m?.post||new THREE.Quaternion(9,0,0,0)})}h.root.updateMatrixWorld(true);
+ bend(h,'Spine',lat,-f.lean*.55-up*.18);bend(h,'Spine1',lat,-f.lean*.45);bend(h,'Head',lat,f.lean*.8);for(const b of back)mem.get(b).post=b.quaternion.clone();h.root.updateMatrixWorld(true);
  const z0=f.hands[3]||0;for(const[s,m]of[['R',1],['L',-1]]){const pole=V().set(0,-.35,0).addScaledVector(lat,m*(bike?.9:.4));reach(h,s,W(f.hands[0],f.hands[1],z0+m*f.hands[2]),1,pole);grip(h,s,1);const fz=f.feet[3]||0,out=V().set(1,.35,m*(bike?.55:.12)).transformDirection(g.matrixWorld);
   if(down&&s==='L')plant(h,s,W(-.02,.10-g.rotation.x*.2,-.40),out);else plant(h,s,W(f.feet[0],f.feet[1],fz+m*f.feet[2]),out)}}
 /* lean into turns, lift the front wheel about the rear axle */

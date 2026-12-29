@@ -18,7 +18,7 @@ export function patchShaders(){
    if(nb>.5){float pen=clamp((shadowCoord.z-zb/nb)*150.,1.1,8.),l=0.;for(int i=0;i<14;i++){float r=sqrt((float(i)+.5)/14.)*pen,t=float(i)*2.3999632+rn;l+=texture2DCompare(shadowMap,shadowCoord.xy+vec2(cos(t),sin(t))*r*ts,shadowCoord.z);}shadow=l/14.;}
   `+s.slice(b);
  // sky fill kept well under the sun, so shade reads as shade
- C.envmap_physical_pars_fragment=C.envmap_physical_pars_fragment.replace('return PI * envMapColor.rgb * envMapIntensity;','return PI * envMapColor.rgb * envMapIntensity * .58;');
+ C.envmap_physical_pars_fragment=C.envmap_physical_pars_fragment.replace('return PI * envMapColor.rgb * envMapIntensity;','return PI * envMapColor.rgb * envMapIntensity * .76;');
  // light passing through skin and leaves
  C.lights_physical_pars_fragment=C.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',`
   #if defined(SKIN)

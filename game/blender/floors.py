@@ -20,7 +20,7 @@ def tiles(name='pave_tile'): # glazed squares in two tones with sunk grout
     rg=random.Random(5); V,F,Cc,cols=[],[],[],[]; n_=8; w=2/n_
     for i in range(n_):
         for j in range(n_):
-            n=len(V); piece(V,F,Cc,-1+(i+.5)*w,-1+(j+.5)*w,w-.010,w-.010,.014+rg.uniform(-.0012,.0015),.005,0,rg.uniform(.93,1.05),rg); cols+=[(.58,.56,.51) if (i+j)%2 else (.16,.165,.17)]*(len(V)-n)
+            n=len(V); piece(V,F,Cc,-1+(i+.5)*w,-1+(j+.5)*w,w-.010,w-.010,.014+rg.uniform(-.0012,.0015),.005,0,rg.uniform(.93,1.05),rg); cols+=[(.36,.345,.31) if (i+j)%2 else (.12,.122,.125)]*(len(V)-n)
     bake(name,V,F,Cc,cols,None,(.20,.19,.175))
 piece0=piece; bake0=bake
 def far(): # the same layouts with each stone as a plain block: top and four sides
