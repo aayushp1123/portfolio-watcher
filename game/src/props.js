@@ -4,7 +4,8 @@ import {loadGLB} from './merge.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {instances} from './assets.js';
 import {stand} from './loose.js';
-import {model as kitModel} from './kit.js';
+import {model as kitModel,KIT} from './kit.js';
+import {highRoad} from './places3d.js';
 const S={},BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,10),BALL=new THREE.IcosahedronGeometry(1,1),R=Math.random;
 export async function loadProps(){
  await Promise.all(Object.entries({can:['metal_trash_can',1.05],bag:['trashbag',.6],cam:['security_camera_01',.35],ac:['exterior_aircon_unit',1.1],barrier:['concrete_road_barrier',.9],chair:['plastic_monobloc_chair_01',.85]}).map(async([k,[n,h]])=>{
@@ -12,7 +13,7 @@ export async function loadProps(){
   s.traverse(o=>{if(!o.isMesh)return;const g=o.geometry.clone().applyMatrix4(o.matrixWorld);g.translate(-c.x,-b.min.y,-c.z);g.scale(f,f,f);parts.push([g,o.material])});S[k]={parts}}))}
 const mats={},M=(c,o={})=>mats[c+JSON.stringify(o)]||=new THREE.MeshStandardMaterial({color:c,roughness:.8,...o});
 function art(w,h,draw,o={}){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return new THREE.MeshStandardMaterial({map:t,roughness:.7,...o})}
-const words=(txt,bg,fg,w=512,h=256,size=70)=>art(w,h,k=>{k.fillStyle=bg;k.fillRect(0,0,w,h);k.fillStyle=fg;k.font=`bold ${size}px system-ui`;k.textAlign='center';k.textBaseline='middle';const l=txt.split('|');l.forEach((s,i)=>k.fillText(s,w/2,h/2+(i-(l.length-1)/2)*size*1.15,w-24))},{side:THREE.DoubleSide});
+const words=(txt,bg,fg,w=512,h=256,size=70)=>art(w,h,k=>{k.fillStyle=bg;k.fillRect(0,0,w,h);k.strokeStyle=fg;k.lineWidth=h*.022;k.beginPath();k.roundRect(h*.035,h*.035,w-h*.07,h-h*.07,h*.09);k.stroke();k.fillStyle=fg;k.font=`bold ${size}px system-ui`;k.textAlign='center';k.textBaseline='middle';const l=txt.split('|');l.forEach((s,i)=>k.fillText(s,w/2,h/2+(i-(l.length-1)/2)*size*1.15,w-24))},{side:THREE.DoubleSide});
 let G,B,T,SG;
 function init(){
  G=['JAWN','215 LIFE','DIZZY','SOUTHSIDE','WOODER','YERP','MOTTO','KAZ'].map((t,i)=>art(512,256,k=>{k.clearRect(0,0,512,256);k.font=`italic 900 ${t.length>6?84:120}px Impact,system-ui`;k.textAlign='center';k.textBaseline='middle';k.lineJoin='round';k.translate(256,128);k.rotate((i%3-1)*.08);
@@ -22,15 +23,16 @@ function init(){
  T=[['STOP','#b3151b','#fff',256,256,84],['SPEED|LIMIT|25','#f4f4f0','#111',256,300,70],['ONE WAY  ➜','#111','#fff',384,128,56],['NO PARKING|ANY TIME','#f4f4f0','#b3151b',256,300,46],['95|SOUTH','#1b3f8b','#fff',256,256,84],['676|WEST','#1b3f8b','#fff',256,256,84],['EXIT 22|CENTER CITY','#0d5a37','#fff',768,256,80]].map(a=>words(...a));
  SG=M('#1b1b1f')}
 export function chunkProps(ch,segs,inside,rand,WID,onRoad){
- G||init();const lists={can:[],bag:[],chair:[],barrier:[],cam:[],ac:[],cone:[],barrel:[],saw:[],news:[],crate:[],sign:[]},g=ch.group,parts=new Map();
+ G||init();const lists={can:[],bag:[],chair:[],barrier:[],cam:[],ac:[],cone:[],barrel:[],saw:[],news:[],crate:[],sign:[]},hw={hw_barrier:[],hw_lamp:[],hw_gantry:[]},g=ch.group,parts=new Map();
  const put=(mat,geo,x,y,z,sx,sy,sz,ry=0,rz=0)=>{const q=geo.index?geo.toNonIndexed():geo.clone();q.scale(sx,sy,sz);q.rotateZ(rz);q.rotateY(ry);q.translate(x,y,z);if(!parts.has(mat))parts.set(mat,[]);parts.get(mat).push(q)};
  const plane=(m,w,h,x,y,z,ry)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);o.position.set(x,y,z);o.rotation.y=ry;g.add(o);return o};
  for(const s of segs){const L=Math.hypot(s.c-s.a,s.d-s.b);if(!L||!inside((s.a+s.c)/2,(s.b+s.d)/2))continue;
   const ux=(s.c-s.a)/L,uz=(s.d-s.b)/L,nx=-uz,nz=ux,w=WID[s.r.c]/2,at=(t,o)=>[s.a+ux*t+nx*o,s.b+uz*t+nz*o],ang=-Math.atan2(uz,ux),face=Math.atan2(-ux,-uz),side=()=>rand()<.5?-1:1;
   if(s.r.c===0){ // highway: median barriers, tall lamps, shields
-   for(let t=2;t<L;t+=3.1){const p=at(t,0);put(M('#b9b6ae'),BOX,p[0],.45,p[1],3,.9,.35,ang)}
-   for(let t=10;t<L;t+=32){const p=at(t,w+.8),q=at(t,w-2.5);put(M('#8d9299',{metalness:.7}),CYL,p[0],6,p[1],.16,12,.16);put(M('#8d9299',{metalness:.7}),BOX,(p[0]+q[0])/2,11.9,(p[1]+q[1])/2,.14,.14,3.4,ang);put(M('#ffe9b0',{emissive:'#6a5520'}),BALL,q[0],11.8,q[1],.35,.18,.35)}
-   if(L>30&&rand()<.3){const p=at(L/2,0);for(const o of[-w-.8,w+.8]){const q=at(L/2,o);put(M('#8d9299',{metalness:.7}),CYL,q[0],3.6,q[1],.2,7.2,.2)}put(M('#8d9299',{metalness:.7}),BOX,p[0],6.9,p[1],.2,.2,w*2+1.6,ang);plane(T[6],6,2,p[0],6,p[1],face);plane(T[rand()<.5?4:5],1.5,1.5,...[p[0]+nx*4.3,6.2,p[1]+nz*4.3],face)}
+   const high=p=>highRoad(p[0],p[1],0);
+   for(let t=1.55;t<L;t+=3.06){const p=at(t,0);if(!high(p))hw.hw_barrier.push([p[0],0,p[1],ang,1])}
+   for(let t=10;t<L;t+=32){const p=at(t,w+.8);if(!high(p)){hw.hw_lamp.push([p[0],0,p[1],Math.atan2(-nx,-nz),1]);ch.posts?.push([p[0],p[1],.2])}}
+   if(L>30&&rand()<.3){const p=at(L/2,0);if(!high(p)){hw.hw_gantry.push([p[0],0,p[1],face,1]);for(const[m,sw,sh,o,y]of[[T[6],6,2,0,6.7],[T[rand()<.5?4:5],1.5,1.5,4.3,6.75]])plane(m,sw,sh,p[0]+nx*o-ux*.655,y,p[1]+nz*o-uz*.655,face)}}
    continue}
   for(let t=6+rand()*20;t<L-3;t+=18+rand()*30){const sd=side(),p=at(t,sd*(w+2.1)),k=rand();
    if(k<.3){lists.can.push([p[0],0,p[1],rand()*6,1]);for(let i=0;i<rand()*4;i++)lists.bag.push([p[0]+ux*(.6+rand()),0,p[1]+uz*(.6+rand()),rand()*6,.8+rand()*.4]);}
@@ -54,6 +56,7 @@ export function chunkProps(ch,segs,inside,rand,WID,onRoad){
   else if(k<.09)lists.cam.push([mx+out[0]*.18,3.2,mz+out[1]*.18,ry,1]);
   else if(k<.11)lists.ac.push([mx+out[0]*.3,3.6,mz+out[1]*.3,ry,.8])}
  for(const[k,l]of Object.entries(lists))if(l.length){const n={can:'b_can',bag:'l_bag',chair:'b_chair',cone:'b_cone',barrel:'b_barrel',saw:'b_saw',news:'b_news',crate:'b_crate',sign:'b_sign'}[k];if(n)stand(ch,g,n,l);else g.add(instances(S[k],l,false))}
+ for(const k in hw)if(hw[k].length)g.add(instances(KIT[k],hw[k],true));
  for(const[m,l]of parts){const o=new THREE.Mesh(mergeGeometries(l),m);o.castShadow=o.receiveShadow=true;g.add(o)}}
 const WHEEL=new THREE.CylinderGeometry(.55,.55,.35,14).rotateX(Math.PI/2);
 function rig(p,ang){const c=Math.cos(ang),s=Math.sin(ang);return(f,l)=>[p[0]+c*f+s*l,p[1]-s*f+c*l]}

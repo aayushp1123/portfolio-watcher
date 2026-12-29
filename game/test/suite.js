@@ -30,7 +30,7 @@ module.exports=async({ev})=>{const ok=[],bad=[];const T=(n,v,x='')=>{if(!v)conso
   const m=await ev(async()=>{const i=__bsh.renderer.info.memory;await __bsh.travel(3);await fr(30);const a=[i.geometries,i.textures];for(let k=0;k<4;k++){await __bsh.travel(5);await fr(10);await __bsh.travel(3);await fr(30)}return[a,[i.geometries,i.textures]]});T('no memory growth',m[1][0]<m[0][0]*1.25+60,JSON.stringify(m))}
  if(part==='e'){ // every travel spot, SLICE=0/4 .. 3/4
   const t=await ev(async([k,n])=>{const o=[];for(let i=k;i<__bsh.PLACES.length;i+=n){const a=performance.now();await __bsh.travel(i);await fr(12);const P=__bsh.P,b=[...__bsh.chunks.values()].reduce((n,c)=>n+c.roofs.length,0);o.push([__bsh.PLACES[i][0],__bsh.hoodAt(P.x,P.z).name,Math.round(performance.now()-a),b,isFinite(P.x)])}return o},(process.env.SLICE||'0/1').split('/').map(Number));for(const x of t)T('travel '+x[0],x[4]&&x[3]>0,x.slice(1,4).join(' '));}
- if(part==='f'){ // every mission, played through with the controller; MISSION=0..3
+ if(part==='f'){ // every mission, played through with the controller; MISSION=0..4
   const n=+(process.env.MISSION||0);const r=await ev(async n=>{const b=__bsh,P=b.P,S=b.story,log=[],cash=P.cash;const go=async(x,z)=>{for(const c of b.chunks.values()){}P.x=x;P.z=z;P.y=0;P.speed=0;if(P.car){P.car.x=x;P.car.z=z;P.car.v=0}for(let i=0;i<240;i++){await fr(1);if(b.chunks.size>8&&i>90)break}};
    const near=async(c,off=1.7)=>{P.x=c.x+Math.sin(c.a)*off;P.z=c.z-Math.cos(c.a)*off;await fr(3)};
    S.jump(n);await fr(20);const end=performance.now()+55000;let last='';while(performance.now()<end&&S.n[0]===n){const c=S.step;if(!c){await fr(10);continue}if(c.say!==last){last=c.say;log.push(c.say)}
@@ -38,7 +38,7 @@ module.exports=async({ev})=>{const ok=[],bad=[];const T=(n,v,x='')=>{if(!v)conso
     if(/hands/.test(c.say)){await tap(12);await fr(160)}
     else if(/Order/.test(c.say)){const p=b.server?.();const R=[...b.rooms.values()].filter(r=>r.u.kind==='steak'&&r.keeper&&r.people?.length).sort((a,z)=>Math.hypot(a.u.x-P.x,a.u.z-P.z)-Math.hypot(z.u.x-P.x,z.u.z-P.z))[0];if(R){const q=R.people[0].h.root.position,u=R.u;P.x=q.x+u.ox*1.9;P.z=q.z+u.oz*1.9;P.a=Math.atan2(q.z-P.z,q.x-P.x);await fr(6);await tap(3);await fr(60)}else{const u=[...b.chunks.values()].flatMap(c=>c.units||[]).filter(u=>u.kind==='steak').sort((a,z)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(z.x-P.x,z.z-P.z))[0];if(u){P.x=u.x-u.ox*1.5;P.z=u.z-u.oz*1.5}await fr(60)}}
     else if(/dirt bike/.test(c.say)){const m=b.allCars().filter(c=>c.kind==='mx').sort((a,z)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(z.x-P.x,z.z-P.z))[0];if(m){await near(m,1.1);await tap(3);await fr(70)}else await fr(20)}
-    else if(/Get in the buggy/.test(c.say)){const m=b.allCars().find(c=>c.kind==='buggy');if(m){await near(m);await tap(3);await fr(70)}else await fr(20)}
+    else if(/Get in the (buggy|coupe)/.test(c.say)){const m=b.allCars().find(z=>z.kind===(/coupe/.test(c.say)?'coupegt':'buggy'));if(m){await near(m);await tap(3);await fr(70)}else await fr(20)}
     else await fr(20)}
    return{done:S.n[0]>n,paid:P.cash-cash,log,at:S.n,step:S.step?.say,car:P.car?.kind}},n);T('mission '+(n+1)+' plays through and pays',r.done&&r.paid>0,JSON.stringify(r))}
  if(part==='d'){ // streaming cost while moving, in milliseconds of script per frame

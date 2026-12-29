@@ -10,7 +10,7 @@ export function hoodAt(x,z){const k=Math.floor(x/25)+','+Math.floor(z/25);let h=
 const M=n=>'Male_Adult_'+n,F=n=>'Female_Adult_'+n;
 const EVERY=[M('01'),M('08'),M('09'),F('01'),F('05'),F('08'),F('13'),M('12'),F('11'),'Female_Party_02',M('17'),M('10'),F('12'),'Business_Female_01',M('05'),'Wood_Male_01'];
 const OFFICE=['Business_Male_02','Business_Male_05','Business_Male_07','Business_Female_01','Business_Female_02',M('03'),F('05')];
-const BLACK=[M('04'),M('12'),M('18'),'Business_Male_05','Business_Female_01','Female_Party_02','Construction_Male_03',F('11')];
+const BLACK=['ynb','ync','ynd',M('04'),M('12'),M('18'),'Business_Male_05','Business_Female_01','Female_Party_02','Construction_Male_03',F('11')];
 const ASIAN=[M('10'),M('09'),'Business_Male_02',F('03'),F('12'),'Chef_Female_01'];
 const LATIN=[M('17'),'Wood_Male_01','Construction_Male_08',F('11'),'Medical_Female_01',M('08')];
 const MUSLIM=[M('15'),F('06')];
