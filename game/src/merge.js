@@ -5,7 +5,9 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 /* ---- loading: models arrive quantized, get widened for editing, then packed again ---- */
 const gl=new GLTFLoader();
 function widen(g){for(const[k,a]of Object.entries(g.attributes)){if(a.array instanceof Float32Array&&!a.isInterleavedBufferAttribute&&(a.itemSize<4||k==='color'||k==='tangent'))continue;const n=a.count,s=k==='position'||k==='normal'?3:a.itemSize,o=new Float32Array(n*s);for(let i=0;i<n;i++){o[i*s]=a.getX(i);if(s>1)o[i*s+1]=a.getY(i);if(s>2)o[i*s+2]=a.getZ(i);if(s>3)o[i*s+3]=a.getW(i)}g.setAttribute(k,new THREE.BufferAttribute(o,s))}return g}
-export async function loadGLB(url){const g=await gl.loadAsync(url);const seen=new Set();g.scene.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh&&!seen.has(o.geometry)){seen.add(o.geometry);widen(o.geometry)}});return g}
+let packed;const packs=new Map(),got=async u=>{for(let i=0;;i++){try{const r=await fetch(u);if(!r.ok)throw new Error(u+' '+r.status);return r}catch(e){if(i>2)throw e;await new Promise(r=>setTimeout(r,400<<i))}}};
+async function readGLB(url){const I=await(packed||=got('pk/index.json').then(r=>r.json())),at=I[url.slice(2,-4)];if(!at)return gl.loadAsync(url);const[n,o,l]=at;if(!packs.has(n))packs.set(n,got(`pk/${n}.bin`).then(r=>r.arrayBuffer()));return gl.parseAsync((await packs.get(n)).slice(o,o+l),'')}
+export async function loadGLB(url){const g=await readGLB(url);const seen=new Set();g.scene.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh&&!seen.has(o.geometry)){seen.add(o.geometry);widen(o.geometry)}});return g}
 /* ---- one trim sheet for all plain surfaces: stone, trim, slate, metal, wood, concrete, bark ---- */
 const LAYER={stone:1,stonework:1,chstone:1,chtrim:1,limestone:1,trim:2,slate:3,chroof:3,roofing:3,steel:4,chiron:4,iron:4,chbronze:4,pipe:4,gsteel:4,wood:5,concrete:6,siding:5,brickred:6,bark:7};
 export const trim={value:null};
