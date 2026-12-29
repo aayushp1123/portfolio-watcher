@@ -2,7 +2,7 @@
 import bpy, bmesh, math, os, random
 from mathutils import Vector, Matrix
 random.seed(3)
-OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'game3d','k')
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','src','k')
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 MATS={}
@@ -66,8 +66,8 @@ rubber=lambda:mat('rubber','0d0d0e',.9); wood=lambda:mat('wood','6a4a2e',.8)
 def window():   # matches the painted bay: 1.26 x 1.82, origin at its centre on the wall
     t,g=trim(),glass()
     box(g,0,-.015,0,1.18,.01,1.74)
-    for x in(-.61,.61): box(t,x,-.07,0,.09,.14,1.82)
-    box(t,0,-.07,.89,1.31,.14,.09); box(t,0,-.05,0,1.18,.08,.07); box(t,0,-.04,.43,.04,.05,.8)
+    for x in(-.625,.625): box(t,x,-.02,0,.09,.04,1.82)
+    box(t,0,-.02,.90,1.34,.04,.09)
     box(stone(),0,-.11,-.95,1.44,.22,.11); box(stone(),0,-.08,1.02,1.4,.16,.17)
     bpy.context.view_layer.update()
     for o in bpy.context.scene.objects:

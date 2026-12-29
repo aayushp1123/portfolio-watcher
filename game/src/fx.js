@@ -65,7 +65,7 @@ vec3 room(vec3 p,vec3 d,vec2 id,float night,float px){ id=mod(id,71.)+.5;d+=vec3
  else{c=wall;if(t3.z<=t3.x&&fine>.3){vec2 f=abs(q.xy-vec2(s2-.5,.25))-vec2(.45,.32);if(max(f.x,f.y)<0.)c=max(f.x,f.y)>-.05?vec3(.12,.08,.05):mix(vec3(.25,.35,.45),vec3(.7,.5,.3),rh(id+floor(q.xy*9.)));vec2 dr=abs(q.xy-vec2((s3-.5)*1.8,-.45))-vec2(.42,1.);if(s1>.6&&max(dr.x,dr.y)<0.)c=vec3(.28,.2,.14);}}
  float zp=-1.6-s2,tf=(zp-p.z)/d.z;if(tf>0.&&tf<t){vec3 f=p+d*tf;float x=f.x-(s3-.5)*1.1,lx=f.x+1.05*sign(s3-.5);float sofa=step(abs(x),.85)*step(f.y,-.75)+step(abs(abs(x)-.78),.12)*step(f.y,-.55);float lampS=step(abs(lx),.03)*step(f.y,-.1)+step(abs(lx),.2)*step(abs(f.y-.08),.17);
   if(sofa>0.){c=mix(vec3(.25,.13,.12),vec3(.15,.2,.28),s1);q=f;}else if(lampS>0.){c=vec3(1.,.8,.5)*(.5+2.*night);q=f;}}
- float on=step(.5,s3),tv=step(.9,s2),fall=exp(q.z*.35);vec3 day=c*(.05+.2*fall),lit=c*(tv>.5?vec3(.35,.5,1.):vec3(1.,.68,.36))*(1.25-.12*length(q-vec3(0.,1.2,-1.9)));
+ float on=step(.5,s3),tv=step(.9,s2),fall=exp(q.z*.35);vec3 day=c*(.12+.34*fall),lit=c*(tv>.5?vec3(.35,.5,1.):vec3(1.,.68,.36))*(1.25-.12*length(q-vec3(0.,1.2,-1.9)));
  vec3 r=day*(1.-night*.97)+lit*on*(night*1.5+.10);vec3 cloth=mix(vec3(.75,.7,.6),vec3(.5,.2,.18),step(.75,s2));
  if(s1>.25&&abs(p.x)>.36+.2*s2)r=cloth*(.75+.25*fine*sin(p.x*70.))*(.16*(1.-night*.95)+on*night*.7);
  if(s1<.5&&p.y>.9-s2*1.1)r=vec3(.8,.77,.7)*(.9-fine*.2+.3*fine*step(.3,fract(p.y*14.)))*(.18*(1.-night*.95)+on*night*.8);
@@ -80,6 +80,21 @@ export function roomGlass(){const m=new THREE.MeshStandardMaterial({color:'#0507
   #endif
   vRp=position;vRc=(inverse(wm_)*vec4(cameraPosition,1.)).xyz;vRs=mod(floor(wm_[3].xz*3.+.5),61.)+floor(wm_[3].y*2.);`);
   s.fragmentShader='varying vec3 vRp,vRc;flat varying vec2 vRs;uniform float uNight,uRooms;\n'+ROOM+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(uRooms>.5&&vRc.z>0.)totalEmissiveRadiance+=room(vec3(vRp.xy,0.),normalize(vec3(vRp.xy,0.)-vRc),vRs,uNight,length(fwidth(vRp.xy)));')})}
+/* things that sit behind the wall line: drawn only where the eye passes through the opening, at true depth */
+export function behind(m,kind){m.userData.keep=true;return hook(m,'behind'+kind,s=>{for(const k of['uNight','uRooms','uSun','uSunCol'])s.uniforms[k]=U[k];
+ s.vertexShader='varying vec3 vBp,vBv,vBs;flat varying vec3 vBc;flat varying vec2 vBz;flat varying float vBi;varying vec2 vBl;uniform vec3 uSun;\n'+(kind==='room'?'attribute vec2 uv;\n':'').replace('attribute vec2 uv;\n','')+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ mat4 bw_=modelMatrix;
+ #ifdef USE_INSTANCING
+ bw_=modelMatrix*instanceMatrix;
+ #endif
+ {mat4 bi_=inverse(bw_);vBc=(bi_*vec4(cameraPosition,1.)).xyz;vBs=(bi_*vec4(uSun,0.)).xyz;vBz=vec2(projectionMatrix[2][2],projectionMatrix[3][2]);vec3 q_=fract(bw_[3].xyz*vec3(.1931,.3717,.2473));q_+=dot(q_,q_.yzx+19.19);vBi=fract((q_.x+q_.y)*q_.z);vBp=position;}
+ ${kind==='room'?'float va_=floor(uv.x/2.+.0005);vBl=vec2(uv.x-2.*va_,uv.y);if(abs(va_-floor(vBi*3.999))>.5)transformed=vec3(0.,0.,1e4);':'vBl=vec2(1.);'}`).replace('#include <project_vertex>','#include <project_vertex>\nvBv=mvPosition.xyz;')
+  .replace('#include <shadowmap_vertex>','#if defined(USE_SHADOWMAP)||defined(USE_ENVMAP)\nworldPosition=bw_*vec4(position.xy,.03,1.);\n#endif\n#include <shadowmap_vertex>');
+ s.fragmentShader='varying vec3 vBp,vBv,vBs;flat varying vec3 vBc;flat varying vec2 vBz;flat varying float vBi;varying vec2 vBl;uniform float uNight,uRooms;uniform vec3 uSunCol;\n'+s.fragmentShader.replace('void main() {',`void main() {
+ if(vBc.z<=.02)discard;float bt_=vBc.z/(vBc.z-vBp.z);vec3 bh_=mix(vBc,vBp,bt_);if(vBp.z<-.0005&&(abs(bh_.x)>.585||abs(bh_.y)>.875))discard;
+ {float far_=clamp(length(vBp-bh_)/6.,0.,1.),z_=vBv.z*min(bt_,1.)+.020*(1.-far_)+.004;z_=min(z_,-.06);gl_FragDepth=.5-.5*(vBz.x*z_+vBz.y)/z_;}`)
+  .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>\n{float k_=-vBp.z/max(vBs.z,.02);vec2 l_=vBp.xy+vBs.xy*k_;float s_=vBs.z>0.?smoothstep(.60,.57,abs(l_.x))*smoothstep(.89,.85,abs(l_.y)):0.;reflectedLight.directDiffuse*=s_;reflectedLight.directSpecular*=s_;}`)
+  .replace('#include <opaque_fragment>',kind==='room'?`{float on_=step(.42,fract(vBi*37.7));vec3 sky_=vec3(.55,.62,.74)*.55+uSunCol*.16;outgoingLight=diffuseColor.rgb*(sky_*(.16+.95*vBl.x)*(1.-uNight*.985)+vec3(1.,.66,.34)*vBl.y*on_*(1.7*uNight+.16));}\n#include <opaque_fragment>`:kind==='glass'?`{vec3 v_=normalize(vBv);float f_=pow(1.-abs(dot(v_,normal)),4.);diffuseColor.a=clamp(.07+.75*f_,0.,.85);}\n#include <opaque_fragment>`:'#include <opaque_fragment>')})}
 export function roomTower(m){return hook(m,'tower',s=>{for(const k of['uNight','uRooms'])s.uniforms[k]=U[k];
  s.vertexShader='varying vec3 vTw,vTn;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTw=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;vTn=inverseTransformDirection(normalMatrix*objectNormal,viewMatrix);');
  s.fragmentShader='varying vec3 vTw,vTn;uniform float uNight,uRooms;\n'+ROOM+s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>

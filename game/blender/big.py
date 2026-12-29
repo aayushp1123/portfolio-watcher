@@ -264,4 +264,4 @@ KEEP={'convention':1.2,'market':.6,'shed':1.5}
 if 'bronze2' not in C: C['bronze2']=('5a4326',.4,.8)
 C.setdefault('roofc',('77756e',.9,0)); C.setdefault('brickt',('8a4a38',.9,0)); C.setdefault('doorg',('1f3f33',.45,0)); C.setdefault('limest',('cfc5ae',.85,0)); C.setdefault('timber',('8a6238',.7,0))
 ALL=[n for n in globals() if n.startswith(('rtm_','b_'))]+list(KEEP)
-for n in ARGS or ALL: reset(); MATS.clear(); globals()[n](); export(n,[('',1)],ao=KEEP.get(n,.6))
+for n in ARGS or ALL: reset(); MATS.clear(); globals()[n](); export(n,[('',.5),('_lo',.07)] if n[:4]=='rtm_' else [('',1)],ao=KEEP.get(n,.6))

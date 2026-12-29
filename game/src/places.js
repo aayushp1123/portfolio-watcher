@@ -14,6 +14,8 @@ const COL={laundry:'#1f5f86',books:'#4a2350',hotel:'#2b2f3f',hardware:'#a8481c',
 const NEON=['#ff2a4d','#29d3ff','#ffb21e','#59ff8a'].map(c=>{const m=new THREE.MeshStandardMaterial({color:'#111',emissive:c,emissiveIntensity:.4});m.userData.keep=true;return m});
 export function placesNight(n){for(const m of NEON)m.emissiveIntensity=.45+n*6.5}
 const CIVIC=[0,1,2,18,19,20,21];
+/* what really stands here, from the map's own list of places */
+export function civicAt(x,z,r){const a=CELLS[Math.floor(x/1000)+'_'+Math.floor(z/1000)];let b=null,bd=r;if(a)for(let k=0;k<a.length;k+=3)if(CIVIC.includes(a[k+2])){const d=Math.hypot(a[k]-x,a[k+1]-z);if(d<bd){bd=d;b=KINDS[a[k+2]]}}return b}
 export function civicNear(x,z,r){const a=CELLS[Math.floor(x/1000)+'_'+Math.floor(z/1000)];if(!a)return false;for(let k=0;k<a.length;k+=3)if(CIVIC.includes(a[k+2])&&Math.abs(a[k]-x)<r&&Math.abs(a[k+1]-z)<r)return true;return false}
 const ZH={laundry:'洗衣店',books:'書店',hotel:'酒店',hardware:'五金行',market:'超級市場',nails:'美甲',food:'餐館',coffee:'茶樓',steak:'燒臘',pizza:'麵家',grocery:'超級市場',pharmacy:'藥房',bank:'銀行',barber:'美髮',clothes:'服裝',phone:'電話',flowers:'鮮花',shop:'百貨',bar:'酒家',hospital:'診所',school:'學校',worship:'教堂',gym:'武館',auto:'汽車',smoke:'煙草',library:'圖書館',museum:'畫廊',gas:'加油站',police:'警察',fire:'消防'},ZN=['金龍','福','永發','東方','新華','珠江'],EN=['GOLDEN CARP','LUCKY EIGHT','JADE LANE','EAST RIVER','NEW MOON','PEARL'];
 export function signText(kind,v,zone){if(zone?.china){const i=v%6;return[EN[i]+' '+N[kind][v%N[kind].length].toUpperCase(),ZN[i]+ZH[kind]]}return[(A[(v*7)%A.length]+' '+N[kind][v%N[kind].length]).toUpperCase()]}

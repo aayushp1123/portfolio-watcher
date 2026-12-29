@@ -34,17 +34,23 @@ def brick(seed,name):
             else: w=bw
             n=len(V); c=pal[rg.randrange(6)]; piece(V,F,Cc,x,y,w-.009,bd-.009,.018+rg.uniform(-.006,.007),.006,rg.uniform(-.012,.012),rg.uniform(.82,1.12),rg,.4 if rg.random()<.2 else .1); cols+=[c]*(len(V)-n)
     bake(name,V,F,Cc,cols,None,(.085,.075,.06))
-def flags(): # poured concrete squares, one metre, tooled edges, a crack and a settled corner
-    rg=random.Random(4); V,F,Cc,cols=[],[],[],[]
+def flags(): # poured concrete squares, one metre: rounded worn edges, open joints with dirt in them, settled corners, two cracked slabs
+    import math as mm
+    rg=random.Random(4); V,F,Cc,cols=[],[],[],[]; NN=26
+    def nz(x,y): return mm.sin(x*7.1+y*3.3)*mm.sin(y*5.7-x*2.1)
     for i in range(2):
         for j in range(2):
-            n=len(V); cx,cy=-.5+i,-.5+j; h=.017+(i*2+j)*.0024-.003; t=(1,.93,1.05,.97)[i*2+j]; rings=[(0,0,.40),(.002,h-.006,.62),(.010,h-.001,.80),(.020,h,.95),(.055,h-.0012,.88),(.062,h+.0002,1)]; K=20
-            for r,(ins,z,sh) in enumerate(rings):
-                hw=.4955-ins
-                for k in range(4*K):
-                    s_,q=k//K,(k%K)/K*2-1; x,y=[(q,-1),(1,q),(-q,1),(-1,-q)][s_]; w_=.003*math.sin(k*1.7+i)*(r>0); V.append((cx+x*(hw+w_),cy+y*(hw+w_),max(z,0))); Cc.append(sh*t)
-            M=4*K; [F.append([n+r*M+k,n+r*M+(k+1)%M,n+(r+1)*M+(k+1)%M,n+(r+1)*M+k]) for r in range(5) for k in range(M)]; F.append([n+5*M+k for k in range(M)]); cols+=[(.44,.42,.385)]*(len(V)-n)
-    bake('pave_flag',V,F,Cc,cols,None,(.10,.095,.085))
+            n=len(V); q=i*2+j; cx,cy=-.5+i,-.5+j; h=(.030,.024,.034,.027)[q]; tx,ty=((.004,-.003),(-.005,.002),(.002,.006),(-.003,-.005))[q]; t=(1,.86,1.10,.93)[q]; crack=q in(1,2); ph=rg.random()*6
+            for b_ in range(NN+1):
+                for a_ in range(NN+1):
+                    # rows crowd toward the edge so the rounded lip is really there
+                    f=lambda k:(lambda u:mm.copysign(abs(u)**.62,u))(k/NN*2-1)
+                    x,y=f(a_)*.488,f(b_)*.488; e=.488-max(abs(x),abs(y)); lip=min(1,e/.022); chip=.010*max(0,nz(x*9+ph,y*9)-.55)*(e<.05); z=h*mm.sqrt(max(0,1-(1-lip)**2))+tx*x*2+ty*y*2+.0012*nz(x*3+ph,y*3)-chip; sh=.34+.66*min(1,(e/.035)**.7); sh*=1+.05*nz(x*2+ph,y*2)
+                    if crack:
+                        d=abs(y-.10*mm.sin(x*5+ph)-.05*mm.sin(x*17)-.35*x*(1 if q==1 else -1)); z-=.010*max(0,1-d/.014)+(.004 if y>0 else 0); sh*=1-.62*max(0,1-d/.022)
+                    V.append((cx+x,cy+y,max(z,-.004))); Cc.append(sh*t)
+            W_=NN+1; F+=[[n+b_*W_+a_,n+b_*W_+a_+1,n+(b_+1)*W_+a_+1,n+(b_+1)*W_+a_] for b_ in range(NN) for a_ in range(NN)]; cols+=[(.215,.205,.188)]*(len(V)-n)
+    bake('pave_flag',V,F,Cc,cols,None,(.050,.044,.036))
 def blocks(): # granite setts with domed worn tops
     rg=random.Random(9); V,F,Cc,cols=[],[],[],[]; pal=[(.23,.23,.235),(.29,.285,.275),(.19,.195,.205),(.32,.29,.25),(.25,.235,.23)]; rows=16; d=2/rows
     for j in range(rows):
